@@ -10,7 +10,7 @@ plan_file = root / 'scripts/migration-plan.json'
 if not plan_file.is_file():
     print('No migration generation plan: inspect checked-in migrations through CI.')
     raise SystemExit(0)
-plan = json.loads(plan_file.read_text())
+plan = json.loads(plan_file.read_text(encoding='utf-8'))
 name = plan.get('name', 'Initial' + plan['module'])
 for value in (name, plan['context'], plan['output']):
     if not re.fullmatch(r'[A-Za-z][A-Za-z0-9]*', value):
@@ -23,7 +23,7 @@ output = root / plan['project'] / plan['output']
 if any(output.glob('*_' + name + '.cs')):
     print(f'{name} already checked in; generation skipped.')
     raise SystemExit(0)
-solution = root / 'src' / (json.loads((root / 'product.json').read_text())['project'] + '.slnx')
+solution = root / 'src' / (json.loads((root / 'product.json').read_text(encoding='utf-8'))['project'] + '.slnx')
 subprocess.run(['dotnet', 'restore', str(solution)], check=True)
 subprocess.run(['dotnet', 'tool', 'restore'], check=True)
 subprocess.run(['dotnet', 'ef', 'migrations', 'add', name, '--project', plan['project'], '--startup-project', plan['host'], '--context', plan['context'], '--output-dir', plan['output'], '--configuration', 'Release'], check=True)
@@ -32,6 +32,6 @@ if not any(output.glob('*_' + name + '.cs')):
 # EF 11 prefixes the CLR type with a timestamp. Match the solution naming convention
 # while preserving the migration id, snapshot and SQL.
 for source in output.glob('*_' + name + '*.cs'):
-    text = source.read_text()
-    source.write_text(re.sub(r'partial class _[0-9]{14}_' + name + r'\b', 'partial class ' + name, text))
+    text = source.read_text(encoding='utf-8')
+    source.write_text(re.sub(r'partial class _[0-9]{14}_' + name + r'\b', 'partial class ' + name, text), encoding='utf-8')
 print('Migration and snapshot generated. No database migration was applied.')

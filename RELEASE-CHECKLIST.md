@@ -6,6 +6,7 @@
 - [x] Build Release with warnings as errors. Run product, architecture, HTTP, session and file selections.
 - [x] Exercise same-code units, membership and impersonation denial, competing checkout and transfer, service closure, replay and retirement.
 - [x] Check one automatic occurrence and one inbox item on repeat, QR download, missing vs wrong location and duplicate scan.
+- [x] Reject disabled planners with retained grants at scheduling and delivery. Verify stale scans after retirement and transfer leave no observations.
 - [x] Verify PostgreSQL migration, repeat, backup, restore, restart, 1,001st movement and scoped lookup measurements.
 - [x] Build and lint both clients. Inspect Chromium RTL/LTR and light/dark, run connected journeys and dependency audits.
 - [ ] Complete clean Linux Aspire startup with all serviced images after build network repair.

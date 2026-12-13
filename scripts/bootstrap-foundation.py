@@ -8,11 +8,11 @@ import sys
 import tempfile
 
 ROOT = Path.cwd()
-config = json.loads((ROOT / 'product.json').read_text())
+config = json.loads((ROOT / 'product.json').read_text(encoding='utf-8'))
 marker = ROOT / '.ghayl-foundation.json'
 solution = ROOT / 'src' / (config['project'] + '.slnx')
 if marker.exists():
-    lock = json.loads(marker.read_text())
+    lock = json.loads(marker.read_text(encoding='utf-8'))
     if lock['source_commit'] != config['foundation']['commit'] or not solution.is_file():
         raise SystemExit('Foundation marker and source disagree; repair explicitly, never overwrite.')
     print('Pinned foundation already present.')
@@ -46,5 +46,5 @@ with tempfile.TemporaryDirectory(prefix='ghayl-generate-') as temp:
         shutil.copy2(source, target)
         count += 1
     # The application owns source; the package is not a runtime dependency.
-    marker.write_text(json.dumps({'source_repository': config['foundation']['repository'], 'source_commit': actual, 'template_version': '1.1.0', 'project': config['project'], 'files_copied': count}, indent=2) + '\n')
+    marker.write_text(json.dumps({'source_repository': config['foundation']['repository'], 'source_commit': actual, 'template_version': '1.1.0', 'project': config['project'], 'files_copied': count}, indent=2) + '\n', encoding='utf-8')
     print(f'Generated {config["project"]}; copied {count} source files without replacing product overlays.')
