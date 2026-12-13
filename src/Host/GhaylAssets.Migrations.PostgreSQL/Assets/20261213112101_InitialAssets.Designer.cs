@@ -13,7 +13,7 @@ namespace GhaylAssets.Migrations.PostgreSQL.Assets;
 
 [DbContext(typeof(AssetsDbContext))]
 [Migration("20261213112101_InitialAssets")]
-partial class _20261213112101_InitialAssets
+partial class InitialAssets
 {
     /// <inheritdoc />
     protected override void BuildTargetModel(ModelBuilder modelBuilder)

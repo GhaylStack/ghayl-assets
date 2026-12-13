@@ -6,7 +6,7 @@ using Microsoft.EntityFrameworkCore.Migrations;
 namespace GhaylAssets.Migrations.PostgreSQL.Assets;
 
 /// <inheritdoc />
-public partial class _20261213112101_InitialAssets : Migration
+public partial class InitialAssets : Migration
 {
     /// <inheritdoc />
     protected override void Up(MigrationBuilder migrationBuilder)

@@ -29,4 +29,9 @@ subprocess.run(['dotnet', 'tool', 'restore'], check=True)
 subprocess.run(['dotnet', 'ef', 'migrations', 'add', name, '--project', plan['project'], '--startup-project', plan['host'], '--context', plan['context'], '--output-dir', plan['output'], '--configuration', 'Release'], check=True)
 if not any(output.glob('*_' + name + '.cs')):
     raise SystemExit('EF did not generate the expected migration.')
+# EF 11 prefixes the CLR type with a timestamp. Match the solution naming convention
+# while preserving the migration id, snapshot and SQL.
+for source in output.glob('*_' + name + '*.cs'):
+    text = source.read_text()
+    source.write_text(re.sub(r'partial class _[0-9]{14}_' + name + r'\b', 'partial class ' + name, text))
 print('Migration and snapshot generated. No database migration was applied.')
