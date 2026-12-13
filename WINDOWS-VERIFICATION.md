@@ -17,6 +17,25 @@ dotnet test src/Tests/Assets.Tests/Assets.Tests.csproj -c Release --logger 'trx;
 dotnet test src/Tests/Integration.Tests/Integration.Tests.csproj -c Release --filter 'FullyQualifiedName~ProductBoundaryTests' --blame-hang-timeout 8min --blame-hang-dump-type none --logger 'trx;LogFileName=http.trx'
 ```
 
+## [ae2d059da941](https://github.com/GhaylStack/ghayl-assets/commit/ae2d059da941a13f170f422436c0a51c417ebc60)
+
+Bilingual documentation, product metadata, XML and source provenance validated.
+Verified GhaylAssets source, migration and test selection.
+
+**unit** · 5/5 passed. Exit code 0.
+
+- Passed · `Assets.Tests.RulesTests.CustodySurvivesFaultAndServiceRequiresReturn`
+- Passed · `Assets.Tests.RulesTests.ReturnAfterMovementOneThousandRemainsPossible`
+- Passed · `Assets.Tests.RulesTests.ScopeAndDate`
+- Passed · `Assets.Tests.RulesTests.TransferAndInventoryAreAuditedAndRetirementIsFinal`
+- Passed · `Assets.Tests.RulesTests.PreventiveRecurrenceUsesLocalCompletionDate`
+
+**http** · 3/3 passed. Exit code 0.
+
+- Passed · `Integration.Tests.Tests.Assets.ProductBoundaryTests.ServicePlanAndInboxAreIdempotentAndImpersonationCannotWrite`
+- Passed · `Integration.Tests.Tests.Assets.ProductBoundaryTests.TenantAndRoleBoundariesPersistAcrossRequests`
+- Passed · `Integration.Tests.Tests.Assets.ProductBoundaryTests.AnonymousCannotReadOrWrite`
+
 ## [292416d7805f](https://github.com/GhaylStack/ghayl-assets/commit/292416d7805f0c1157ff4d7a13bfb91ec6a38493)
 
 Bilingual documentation, product metadata, XML and source provenance validated.
@@ -48,3 +67,22 @@ http · no completed run recorded.
 ## Remaining checks
 
 Re-run on the integrated head. Complete architecture, both web builds, live bilingual browser journeys, backup and restore, load tests and release verification. See [release scope](FEATURE-MATRIX.md).
+
+## Handbook and launcher preflight
+
+[Implementation 75bd13fbbcc5](https://github.com/GhaylStack/ghayl-assets/commit/75bd13fbbcc592abc731d0fb84640e57e9cd328e) with the docs/.gitattributes LF rule from this review. Windows, Node 26.14.0, npm 11.21.3. The archive SHA-256 matched the Node distribution manifest.
+
+CheckOnly detected the SDK, Node and Docker Linux engine. It warned about PATH length. It starts no services.
+
+Generated 22 HTML pages. Checked 574 local references, Arabic RTL and English LTR markup, and coverage of both search indexes. No changed or untracked site files after regeneration. External links and browser interactions need separate checks.
+
+Use a fresh checkout containing both branches so the line-ending rule applies.
+
+```powershell
+.\run-local.cmd -CheckOnly
+npm ci --ignore-scripts --no-audit --no-fund
+node scripts/build-docs.mjs
+python -X utf8 scripts/check-handbook.py
+git diff --exit-code -- site
+git ls-files --others --exclude-standard -- site
+```
