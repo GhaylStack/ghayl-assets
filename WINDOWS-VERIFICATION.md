@@ -17,6 +17,28 @@ dotnet test src/Tests/Assets.Tests/Assets.Tests.csproj -c Release --logger 'trx;
 dotnet test src/Tests/Integration.Tests/Integration.Tests.csproj -c Release --filter 'FullyQualifiedName~ProductBoundaryTests' --blame-hang-timeout 8min --blame-hang-dump-type none --logger 'trx;LogFileName=http.trx'
 ```
 
+## [cbf0def70eb2](https://github.com/GhaylStack/ghayl-assets/commit/cbf0def70eb2b8642a97873178f3c20ac68ed82b)
+
+Bilingual documentation, product metadata, XML and source provenance validated.
+Verified GhaylAssets source, migration and test selection.
+
+**unit** · 5/5 passed. Exit code 0.
+
+- Passed · `Assets.Tests.RulesTests.ScopeAndDate`
+- Passed · `Assets.Tests.RulesTests.TransferAndInventoryAreAuditedAndRetirementIsFinal`
+- Passed · `Assets.Tests.RulesTests.ReturnAfterMovementOneThousandRemainsPossible`
+- Passed · `Assets.Tests.RulesTests.PreventiveRecurrenceUsesLocalCompletionDate`
+- Passed · `Assets.Tests.RulesTests.CustodySurvivesFaultAndServiceRequiresReturn`
+
+**http** · 6/6 passed. Exit code 0.
+
+- Passed · `Integration.Tests.Tests.Assets.ProductBoundaryTests.WaitingScanRechecksVersionAfterConcurrentChange(action: "retire")`
+- Passed · `Integration.Tests.Tests.Assets.ProductBoundaryTests.ServicePlanAndInboxAreIdempotentAndImpersonationCannotWrite`
+- Passed · `Integration.Tests.Tests.Assets.ProductBoundaryTests.WaitingScanRechecksVersionAfterConcurrentChange(action: "transfer")`
+- Passed · `Integration.Tests.Tests.Assets.ProductBoundaryTests.AnonymousCannotReadOrWrite`
+- Passed · `Integration.Tests.Tests.Assets.ProductBoundaryTests.TenantAndRoleBoundariesPersistAcrossRequests`
+- Passed · `Integration.Tests.Tests.Assets.ProductBoundaryTests.DisabledPlannerWithLiveGrantsCannotScheduleOrReceiveReminders`
+
 ## [ae2d059da941](https://github.com/GhaylStack/ghayl-assets/commit/ae2d059da941a13f170f422436c0a51c417ebc60)
 
 Bilingual documentation, product metadata, XML and source provenance validated.
