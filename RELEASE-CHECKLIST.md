@@ -17,3 +17,9 @@
 - [ ] Coordinator to verify GitHub gates on the candidate SHA, security and licensing review, release artifacts, rollback and deployment authorization.
 
 نجح التحقق المحلي المحدد. تبقى تجربة التثبيت الكاملة على النظامين والأجهزة الفعلية والتحقق التشغيلي واعتماد المنسق. لا تمثّل هذه القائمة موافقة على الإصدار.
+
+
+## Windows review · 91379bc
+
+- [x] Release build, both clients, scoped tests, authenticated bilingual smoke and isolated database inventory restore. [Evidence](docs/TEST-EVIDENCE.md)
+- [ ] Confirm clean-host startup, full P0/P1 journeys, production recovery, off-host recovery, accessibility, performance and CI at the final candidate.

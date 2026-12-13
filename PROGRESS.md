@@ -36,3 +36,8 @@ Compare the exact SHA with the PR. Inspect each Aspire resource and check both h
 ## نقطة الاستئناف
 
 استخدم الفرع أعلاه من مجلد نظيف وشبكة تسمح لبناء Docker بالتحقق من شهادات Alpine والوصول إلى Go. تعطل بناء صور Valkey وRustFS وPostgreSQL محليًا. نجحت الاختبارات على خادم مستقل وقواعد فعلية. يلزم تشغيل Windows مستقل والتحقق من CI بعد معالجة عائق الفوترة لدى المنسق. لم يُؤكد إعداد النموذج الفعلي. لا تدمج أو تنشر من هذا المسار.
+
+
+## Windows checkpoint · 91379bc
+
+Release build, 5/5 unit, 64/64 architecture, 6/6 product HTTP and 106/106 additional HTTP tests passed. Chromium mocked suite, 6 passed. Connected login passed in both languages. See [test evidence](docs/TEST-EVIDENCE.md). Resume with clean Windows startup, data-preserving recovery, paired off-host recovery and remaining scope scenarios. Keep the draft open.
