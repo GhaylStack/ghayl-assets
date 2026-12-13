@@ -74,3 +74,28 @@ try {
 } finally {
   await browser.close();
 }
+
+// Exercise two distinct writes against one version, then reconcile stocktake discrepancies.
+const route = "assets/records?unitId=" + unit;
+const code = "RACE";
+const change = (version, action, fields = {}) => call(route, { code, version, action, ...fields });
+await change(0, "register", { location: "Store", category: "Loan", text: "Scanner" });
+await change(1, "move", { location: "Muscat" });
+await change(2, "classify", { category: "IT" });
+const filtered = await call(route + "&location=Muscat&category=IT&search=RACE");
+expect(filtered.items).toHaveLength(1);
+await change(3, "issue", { text: people[0] });
+const race = await Promise.allSettled([change(4, "transfer", { text: people[1] }), change(4, "checkin")]);
+expect(race.filter(r => r.status === "fulfilled")).toHaveLength(1);
+expect(race.some(r => r.status === "rejected" && r.reason.message.endsWith("409"))).toBeTruthy();
+const after = (await call(route + "&search=RACE")).items[0];
+expect(after.version).toBe(5);
+const round = randomUUID();
+const scan = { action: "scan", version: 5, code, location: "Store" };
+await call(route + "&round=" + round, scan);
+await expect(call(route + "&round=" + round, scan)).rejects.toThrow("409");
+await call(route, { code: "OTHER", action: "register", version: 0, text: "Phone", location: "Muscat", category: "IT" });
+const inventory = await call(route + "&round=" + round + "&location=Muscat");
+expect(inventory.items.filter(x => !x.observed)).toHaveLength(1);
+expect(inventory.items.filter(x => x.observed && x.observed !== x.data.location)).toHaveLength(1);
+console.log("Transfer vs return serialized, one missing item and one wrong site, duplicate scan rejected");
