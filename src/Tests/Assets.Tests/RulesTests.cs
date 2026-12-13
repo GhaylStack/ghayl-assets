@@ -41,7 +41,15 @@ public sealed class RulesTests
         var finish = new Change("LT", 5, "finish", "Screen replaced");
         Assert.Null(Rules.Apply(shop, finish with { Text = "" }, Actor, Now));
         Assert.Null(Rules.Apply(shop, finish, Actor, Now.AddDays(-1)));
-        var ready = Rules.Apply(shop, finish, Actor, Now)!;
+        var closer = Guid.NewGuid();
+        var ready = Rules.Apply(shop, finish, closer, Now)!;
+        var completion = ready.History[^1];
+        Assert.Equal(closer, completion.Actor);
+        Assert.Equal(Actor, completion.Technician);
+        Assert.Equal("corrective", completion.ServiceType);
+        Assert.Equal(Today, completion.Due);
+        Assert.Null(ready.Technician);
+        Assert.Null(ready.ServiceType);
         Assert.Null(Rules.Apply(ready, finish, Actor, Now));
         Assert.Null(ready.Due);
         Assert.Equal("ready", ready.Status);

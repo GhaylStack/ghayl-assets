@@ -69,8 +69,11 @@ internal static class Rules
 
         if (next is null) return null;
         var detail = change.Action is "checkin" or "intake" or "plan" or "cancelPlan" or "move" or "classify" ? string.Empty : note;
-        var movement = new Movement(change.Action, detail, change.Action == "plan" ? next.NextService : next.Due,
-            actor, now, next.Location, next.Category, next.IntervalDays, current.Holder, next.Holder);
+        // Completion clears the live ticket, but the journal must still identify the work and its original technician.
+        var service = change.Action == "finish" ? current : next;
+        var movement = new Movement(change.Action, detail, change.Action == "plan" ? next.NextService : service.Due,
+            actor, now, next.Location, next.Category, next.IntervalDays, current.Holder, next.Holder,
+            service.ServiceType, service.Technician);
         return next with { History = [.. current.History, movement] };
     }
 }

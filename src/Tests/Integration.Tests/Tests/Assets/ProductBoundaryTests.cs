@@ -111,6 +111,13 @@ public sealed class ProductBoundaryTests(GhaylWebApplicationFactory factory)
         await SaveAsync(5, "intake");
         await SaveAsync(6, "finish", "Repaired");
         await SaveAsync(6, "finish", "Repaired", expected: HttpStatusCode.Conflict);
+        using var journal = JsonDocument.Parse(await first.GetStringAsync(ownRoute + "&historyId=" + id));
+        var entries = journal.RootElement.GetProperty("items");
+        entries.GetArrayLength().ShouldBe(7);
+        var completion = entries[0].GetProperty("movement");
+        completion.GetProperty("due").GetString().ShouldBe("2020-01-01");
+        completion.GetProperty("serviceType").GetString().ShouldBe("corrective");
+        completion.GetProperty("technician").GetGuid().ShouldBe(entries[1].GetProperty("movement").GetProperty("actor").GetGuid());
         (await first.GetStringAsync(ownRoute + "&filter=due")).ShouldNotContain("P1");
         var round = Guid.NewGuid();
         var scan = new { code = "P1", version = 7, action = "scan", location = "Other" };

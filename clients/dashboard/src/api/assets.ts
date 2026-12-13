@@ -9,7 +9,7 @@ type Details = {
   serviceType?: "corrective" | "preventive"; technician?: string;
   nextService?: string; intervalDays?: number; exception?: string;
   history: { previousHolder?: string; holder?: string; action: Action; note: string; at: string; actor: string; location?: string;
-    category?: string; due?: string; intervalDays?: number }[];
+    category?: string; due?: string; intervalDays?: number; serviceType?: "corrective" | "preventive"; technician?: string }[];
 };
 
 export type Change = { code: string; version: number; action: Action; text?: string; due?: string;

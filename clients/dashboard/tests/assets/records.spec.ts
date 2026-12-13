@@ -37,6 +37,12 @@ for (const culture of ["ar-OM", "en-US"]) {
       await page.route("**/api/v1/assets/records**", async route => {
         const request = route.request();
         expect(new URL(request.url()).searchParams.get("unitId")).toBe("one");
+        if (new URL(request.url()).searchParams.has("historyId")) {
+          return route.fulfill({ json: { more: false, items: [{ sequence: 1, movement: {
+            action: "finish", actor: "Closer", note: "Fixed", serviceType: "corrective",
+            technician: "Tech-07", due: "2026-06-02", at: "2026-06-03T08:00:00Z",
+          } }] } });
+        }
         if (request.method() === "POST") {
           expect(request.postDataJSON()).toEqual({ action: "transfer", code: "LT-007", version: 2, text: "B" });
           holder = "B";
@@ -54,6 +60,9 @@ for (const culture of ["ar-OM", "en-US"]) {
       await expect(page.locator("html")).toHaveAttribute("dir", ar ? "rtl" : "ltr");
       expect(await page.evaluate(() => document.documentElement.classList.contains("dark"))).toBe(theme === "dark");
       await expect(article.locator("a[download]")).toHaveAttribute("href", /^data:image\/png/);
+      await article.locator("summary").first().press("Enter");
+      await expect(article.getByText("Tech-07")).toBeVisible();
+      await expect(article.getByText("2026-06-02")).toBeVisible();
       await article.locator("summary").last().press("Enter");
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
       await article.getByLabel(ar ? "معرّف حساب المستلم الجديد" : "New custodian user ID").fill("B");

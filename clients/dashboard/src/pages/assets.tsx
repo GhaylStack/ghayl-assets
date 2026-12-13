@@ -215,8 +215,11 @@ function History({ id, unitId, version }: { id: string; unitId: string; version:
       {history.data?.items.map(({ sequence, movement: item }) => (
         <li key={sequence} className={subtle}>
           <strong>{sequence} · {t(`product.${item.action}` as const)}</strong>
-          <p><bdi>{item.note}</bdi> · <bdi>{item.location}</bdi> · <bdi>{item.category}</bdi></p>
-          {item.previousHolder && <p><bdi>{item.previousHolder}</bdi></p>}
+          <p>{item.note && item.action !== "transfer" && <><bdi>{item.note}</bdi> · </>}<bdi>{item.location}</bdi>{item.category && <> · <bdi>{item.category}</bdi></>}</p>
+          {item.previousHolder && <p>{t("product.holder")} · <bdi>{item.previousHolder}</bdi></p>}
+          {item.action === "transfer" && <p>{t("product.newHolder")} · <bdi>{item.holder ?? item.note}</bdi></p>}
+          {item.serviceType && <p>{t(`product.${item.serviceType}` as const)}</p>}
+          {item.technician && <p>{t("product.technician")} · <bdi dir="ltr">{item.technician}</bdi></p>}
           {item.due && <p>{t("product.due")} · <bdi>{item.due}</bdi></p>}
           {item.intervalDays && <p>{t("product.interval")} {item.intervalDays}</p>}
           {date.format(new Date(item.at))} · <bdi dir="ltr">{item.actor}</bdi>
