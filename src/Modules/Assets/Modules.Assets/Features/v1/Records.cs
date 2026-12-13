@@ -33,6 +33,9 @@ internal static class Records
         return Results.Ok(await organizations.ListActiveUnitsAsync(AssetsPermissions.View, ct).ConfigureAwait(false));
     }
 
+    private static bool InvalidFilter(string? value) =>
+        value is not null && (value.Length > 160 || value.Any(char.IsControl));
+
     private static DateOnly? Reminder(Document data) =>
         data.Due is null || data.NextService < data.Due ? data.NextService : data.Due;
 
@@ -57,7 +60,7 @@ internal static class Records
                 x.Sequence, x.OperationId, movement = JsonSerializer.Deserialize<Movement>(x.Payload, JsonSerializerOptions.Web)
             }) });
         }
-        if (location?.Length > 160 || category?.Length > 160) return Results.BadRequest();
+        if (InvalidFilter(location) || InvalidFilter(category)) return Results.BadRequest();
         var today = Rules.Today(TimeProvider.System.GetUtcNow());
         var query = db.Entries.AsNoTracking().Where(x => x.TenantId == tenant && x.UnitId == unitId);
         if (location is not null) query = query.Where(x => x.Location == location);
@@ -133,6 +136,7 @@ internal static class Records
         if (request.Action is "move" or "classify")
         {
             var value = (request.Action == "move" ? request.Location : request.Category)?.Trim();
+            if (string.IsNullOrEmpty(value) || InvalidFilter(value)) return Results.UnprocessableEntity();
             var register = db.Entries.Where(x => x.TenantId == tenant && x.UnitId == unitId);
             if (!await register.AnyAsync(x => request.Action == "move" ? x.Location == value : x.Category == value, ct)
                 .ConfigureAwait(false)) return Results.UnprocessableEntity();
