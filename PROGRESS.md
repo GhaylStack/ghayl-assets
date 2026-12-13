@@ -55,3 +55,7 @@ Next, print the UUID label, scan it with a physical keyboard reader in the corre
 On ab67080, an independent ZXing-C++ 3.2.2 software decoder read 32 deterministic UUID labels using the exact dashboard QR expression at width 320. Repeated with half-size and 90-degree rotation. All 96 payloads matched the UUID alone. This supplements the downloaded browser PNG pixel test above. Physical print and scan remain open.
 
 74 tables and 1 private objects matched on the same host. See [rollback impact](docs/TEST-EVIDENCE.md). Next verify independent-host recovery and hosted checks at the final commit.
+
+## Primary button accessibility · 4561b10
+
+Rebuilt both clients after the contrast correction. The focused 40-state Chromium check passed. [Evidence](docs/TEST-EVIDENCE.md)
