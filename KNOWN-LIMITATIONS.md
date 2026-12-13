@@ -1,7 +1,7 @@
 # Ghayl Assets scope
 
-One open service request per asset. History ends at 1,000 movements. A typed holder reference does not verify identity.
+One open request per asset. Custody requires the UUID of an active unit member. QR input uses a keyboard reader or pasted ID. Stocktakes compare against current locations. Physical scanners and Windows startup still need acceptance.
 
-طلب صيانة واحد مفتوح لكل أصل وبحد أقصى 1000 حركة. كتابة مرجع المستلم لا تتحقق من هويته.
+طلب صيانة مفتوح واحد لكل أصل. يتطلب التسليم معرّف حساب عضو نشط في الوحدة. تُدخل معرّفات QR باللصق أو بقارئ يحاكي لوحة المفاتيح. يقارن الجرد بالمواقع الحالية. ما زال اختبار الأجهزة الفعلية وبدء Windows مطلوبًا.
 
 [Current limits](docs/en/known-limitations.md) · [القيود المعروفة](docs/ar/known-limitations.md) · [Verification](docs/TEST-EVIDENCE.md)

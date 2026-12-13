@@ -19,7 +19,7 @@ npm run lint --prefix clients/dashboard
 ## Make a change
 
 1. Start with a failing example in `src/Tests/Assets.Tests`.
-2. Keep tenant access and validation in the server module `Modules.Assets`. PostgreSQL enforces uniqueness of the normalized code within a tenant. New records use version 0. After HTTP 409 fetch the latest version and review the intended operation before retrying.
+2. Keep tenant access and validation in the server module `Modules.Assets`. PostgreSQL enforces uniqueness of the normalized code within each tenant and unit. New records use version 0. After HTTP 409 fetch the latest version and review the intended operation before retrying.
 3. Update the page, en-US and ar-OM strings together. Check keyboard navigation at phone width. `clients/dashboard/src/pages/assets.tsx`
 4. Issue LT-007, schedule a repair and confirm intake is denied until its holder returns it.
 

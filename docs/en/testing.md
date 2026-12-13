@@ -26,3 +26,7 @@ The final two commands run inside the dashboard directory. The Playwright suite 
 3. Reload after server restart. Check Arabic RTL and English, light and dark themes, narrow screens and keyboard focus.
 
 For evidence record the commit, run URL, test output and any skipped checks. This guide specifies commands and expected behavior. Verify outcomes in [GitHub Actions](https://github.com/GhaylStack/ghayl-assets/actions).
+
+## Connected Chromium
+
+Use a disposable Development database after apply --seed and seed-demo. Start the API on `http://127.0.0.1:5030` and Vite on `http://localhost:5174` with VITE_API_BASE_URL pointing to the API. Allow that frontend origin in the development profile. Supply Seed__DemoPassword privately and set ASSET_TEST_MEMBERS to two comma-separated active synthetic acme user UUIDs. Run `node clients/dashboard/tests/assets/live.mjs` from the repository root. It creates a fresh unit, memberships and assets. It authenticates through the API and uses real session storage. Never run it against customer data.

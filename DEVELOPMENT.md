@@ -20,3 +20,9 @@ npm run docs:build
 ```
 
 Open `site/index.html`. Keep both guides and the rendered tree in sync. Confirm source links and RTL layout after any page change. Retain the foundation and font licenses.
+
+## Review branch
+
+Read [the endpoint guide](docs/en/product.md) and [دليل الوحدة](docs/ar/product.md). Keep locale changes in scripts/en-US.json and scripts/ar-OM.json and rerun `python3 scripts/integrate-product.py`. The module has no Mediator commands. Only the assembly discovery list needs the Assets runtime in both hosts. EF 11 emits a timestamp-prefixed CLR name. The preparation script normalizes the new class name before first application and preserves the migration ID. Never regenerate a migration already applied to a database.
+
+Use [the verification record](docs/TEST-EVIDENCE.md) to repeat the connected browser, HTTP, recovery and performance checks. Include synthetic data only.

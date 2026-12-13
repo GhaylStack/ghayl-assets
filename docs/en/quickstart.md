@@ -7,7 +7,7 @@ Run the local stack and open the organization dashboard with a test tenant.
 .NET SDK 11.0.101 · Node.js 26.14.0 · Docker (Linux) · Git
 
 ```sh
-git clone https://github.com/GhaylStack/ghayl-assets.git
+git clone -b codex/assets-release https://github.com/GhaylStack/ghayl-assets.git
 cd ghayl-assets
 dotnet --version
 node --version
@@ -27,12 +27,12 @@ Open the Aspire dashboard URL printed in the terminal. Wait for DbMigrator to co
 | --- | --- |
 | Dashboard | `http://localhost:5174/assets` |
 | Admin | `http://localhost:5173` |
-| API (HTTPS) | `https://localhost:7030/api/v1/assets/records` |
-| API (HTTP) | `http://localhost:5030/api/v1/assets/records` |
+| API (HTTPS) | `https://localhost:7030/api/v1/assets/records?unitId={uuid}` |
+| API (HTTP) | `http://localhost:5030/api/v1/assets/records?unitId={uuid}` |
 
 ## Check access
 
-The workspace is shared across the tenant. Grant these permissions only to people who may see all its records. Use a non-root tenant without impersonation.
+Choose an active organization unit in a non-root tenant. Grant View and Manage at both role and unit level to operators. View alone allows reading. Impersonated writes are denied.
 
 `Permissions.Assets.Records.View` · `Permissions.Assets.Records.Manage`
 

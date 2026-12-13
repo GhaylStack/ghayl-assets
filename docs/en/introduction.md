@@ -10,7 +10,7 @@ Follow the [user guide](product.md) with synthetic data. Read the [current limit
 
 ## Who can use it
 
-The workspace is shared across the tenant. Grant these permissions only to people who may see all its records. Use a non-root tenant without impersonation.
+Choose an active organization unit in a non-root tenant. Grant View and Manage at both role and unit level to operators. View alone allows reading. Impersonated writes are denied.
 
 `Permissions.Assets.Records.View` · `Permissions.Assets.Records.Manage`
 

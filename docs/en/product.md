@@ -1,28 +1,22 @@
 # Ghayl Assets
 
-Custodians track equipment and workshop service in one history.
+## Set up a unit
 
-1. Register LT-007 with a name and location. Issue it to a staff reference. A second issue is blocked.
-2. Schedule preventive or corrective work with a due date and a note. The holder remains visible.
-3. Record the return before workshop intake. A scheduled device cannot be issued.
-4. Complete service with work notes. The server timestamps completion and releases the device. Expand Activity to check the previous holder and notes.
+In a non-root tenant create a unit type and active unit under Organizations. Assign an active account to the unit with a valid membership period. Give the custodian the native permissions `Permissions.Assets.Records.View` and `Permissions.Assets.Records.Manage` and matching unit grants. View alone permits reading. Organization administrators with AccessAll still need the native permissions. An impersonated session cannot write.
 
-One service request may be active per asset. The holder is a text reference. History is capped at 1,000 movements per asset. The product does not predict failures, certify safety or calculate depreciation.
+## From receipt to retirement
 
-## Access and persistence
+1. Open `/assets`, select the unit and register LT-007 with a name, category and site. Codes allow 1–64 ASCII letters, digits, hyphens or underscores. Codes are trimmed and uppercased. Another unit can reuse the same code.
+2. Under Manage asset enter an active unit member’s user UUID. Transfer directly to a different member while the asset is in service. A move or reclassification must use an exact location or category already present on another record in the unit. Registration introduces new values.
+3. Schedule preventive or corrective work with a date and notes. A scheduled item retains its custodian. Return it before intake. Intake records the technician account. Finish with work notes. The actor and server timestamp remain in Activity. A second service request cannot overlap the first.
+4. For a recurring plan choose the first date and an interval of 1–3650 days. The planner must be a member with both grants. Hangfire checks up to 50 plans per tenant every 15 minutes. An eligible planner receives an inbox reminder. An open repair takes precedence. Completing preventive work sets the next date from completion in Muscat. Cancel recurrence to stop future scheduling.
+5. Download a QR label. It encodes only the asset UUID. Paste or scan with a keyboard reader into Find within the correct unit. Start a stocktake and keep its round ID. Clear the code filter to compare all sites. Record the observed location once per asset. Review unscanned items separately from location mismatches. Report a missing item explicitly and document recovery before reissue. A round compares against current active records.
+6. Return the item, close service and resolve missing status before retiring it with a reason. Retirement is permanent. Activity remains available in pages of 20, newest first.
 
-Open `/assets` in the tenant dashboard. Grant `Permissions.Assets.Records.View` for listing, and also grant `Permissions.Assets.Records.Manage` to operators. GET and POST at `/api/v1/assets/records` enforce View and Manage respectively. Records are tenant-wide. Do not use this release for department-restricted data. Root access and writes while impersonating are rejected.
+## API and conflicts
 
-Use 1–64 ASCII letters, digits, hyphens or underscores for codes. The service trims and uppercases codes. PostgreSQL enforces uniqueness per tenant. The dashboard lists 20 records per page. New records begin with request version 0. A duplicate or stale save returns 409. Refresh and review the current state before resubmitting. Dates follow Asia/Muscat.
+Use the normal bearer session and tenant header. `GET /api/v1/assets/units` lists active readable units. Supply the selected UUID as `unitId` on GET and POST to `/api/v1/assets/records`. GET accepts `page`, `search` (code or label UUID), `location`, `category`, `filter=due|missing`, `round` or `historyId`. The due filter includes today and overdue dates across the unit. Today is not late.
 
-## Deployment and checks
+POST a JSON object with `code`, `version`, `action` and the relevant fields. Start at version 0. Include an optional unique `operationId` UUID per mutation. Use `register` with text, location and category, `issue` or `transfer` with the member UUID in text, `checkin`, `move`, `classify`, `corrective`, `preventive`, `intake`, `finish`, `plan`, `cancelPlan`, `missing`, `found` or `retire`. Use ISO dates for due and a number for intervalDays. A `scan` uses the round query parameter and location. It creates an observation without changing the asset version.
 
-Verify that the generated migration and snapshot for `AssetsDbContext` are present in the PostgreSQL project. Review SQL for the new `assets` schema, Records table and tenant/code index. No backfill or starter rows are required. Back up each affected tenant database, rehearse restoration, then run DbMigrator with schema privileges on an isolated copy. Repeat the upgrade and confirm no pending changes. To roll back, stop writes, restore the backup with its matching application version and verify row counts before reopening.
-
-Run the Assets.Tests project, architecture tests and the dashboard tests under `tests/assets`. Browser permission tests mock API responses. Separately test two tenants with identical codes, simultaneous requests at one version and Arabic RTL at mobile width in both themes. This guide describes expected behavior. Live database, browser and migration acceptance are pending.
-
-Run the HTTP suite against the isolated Testcontainers fixture. It creates two tenants, checks anonymous and unprivileged access, repeats the same code across tenants and reloads the persisted result.
-
-```sh
-dotnet test src/Tests/Integration.Tests/Integration.Tests.csproj -c Release --filter "FullyQualifiedName~ProductBoundaryTests"
-```
+After 409 reload and review the latest history before deciding to resubmit. Check fields, active membership and allowed transitions on 422. For 403 verify tenant, active unit and grants. Deactivation hides the unit, so return outstanding assets first. See [deployment](deployment.md) and [testing](testing.md).

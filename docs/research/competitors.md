@@ -36,3 +36,7 @@ Register a laptop, issue it, report a fault, return it for service and release i
 Provide Arabic and English labels for custody, workshop status and due dates. In RTL lists isolate LT-007 and serial numbers so they match the physical label. Keep names, locations and logs on the operator’s host. Future QR labels should use opaque identifiers and require authorized lookup.
 
 The due list uses entered dates. Predictive maintenance requires validated failure data and is outside scope. No automatic depreciation, accounting journal entries or guarantees about equipment safety.
+
+## Execution review · 2026-12-13
+
+Rechecked the three linked first-party sources directly. Snipe-IT checkout establishes possession, which led to a single holder and versioned transfer. ERPNext separates maintenance from repair and records task periodicity and assignees. Assets schedules the next preventive date from completion and preserves a corrective job already in progress. Odoo 19 limits recurrence to preventive requests. The scanner follows that rule and checks the planner's active scope before creating an occurrence. No vendor code or data was imported. See the coordinator's [scope review](https://github.com/GhaylStack/ghayl-assets/pull/1) and the [verification log](../TEST-EVIDENCE.md).

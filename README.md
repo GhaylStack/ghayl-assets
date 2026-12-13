@@ -14,7 +14,7 @@ Use the prepared checkout with the generated solution and migration. Install .NE
 - Bash · `bash run-local.sh`
 - Dashboard default · `http://localhost:5174/assets` · Check the assigned port in Aspire.
 
-The workspace is shared across the tenant. Grant these permissions only to people who may see all its records. Use a non-root tenant without impersonation.
+Choose an active organization unit in a non-root tenant. Grant View and Manage at both role and unit level to operators. View alone allows reading. Impersonated writes are denied.
 
 `Permissions.Assets.Records.View` · `Permissions.Assets.Records.Manage`
 
@@ -22,7 +22,7 @@ The workspace is shared across the tenant. Grant these permissions only to peopl
 
 Issue LT-007, schedule a repair and confirm intake is denied until its holder returns it.
 
-One open service request per asset. History ends at 1,000 movements. A typed holder reference does not verify identity.
+One open request per asset. Custody requires the UUID of an active unit member. QR input uses a keyboard reader or pasted ID. Stocktakes compare against current locations. Physical scanners and Windows startup still need acceptance.
 
 ## Handbook
 

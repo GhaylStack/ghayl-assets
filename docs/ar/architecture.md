@@ -5,7 +5,7 @@
 ## مسار الطلب
 
 1. `/assets` → `clients/dashboard/src/pages/assets.tsx`
-2. `GET /api/v1/assets/records` · `POST /api/v1/assets/records`
+2. `GET /api/v1/assets/records?unitId={uuid}` · `POST /api/v1/assets/records?unitId={uuid}`
 3. `src/Modules/Assets/Modules.Assets` → `AssetsDbContext` → PostgreSQL 18.7
 
 تضم الصفحة 20 سجلًا على الأكثر.
@@ -14,10 +14,10 @@
 
 `Permissions.Assets.Records.View` · `Permissions.Assets.Records.Manage`
 
-تشترك المؤسسة المستأجرة في مساحة عمل واحدة. امنح الصلاحيات لمن يحق له الاطلاع على كامل سجلاتها فقط. استخدم مستأجرًا غير الجذر دون انتحال حساب آخر.
+اختر وحدة تنظيمية نشطة في مستأجر غير الجذر. امنح المشغّل صلاحيتي القراءة والإدارة في الدور ونطاق الوحدة. تكفي القراءة للاستعراض. تُمنع الكتابة عند انتحال حساب آخر.
 
-تفرض PostgreSQL فرادة الرمز الموحّد داخل المستأجر. يبدأ السجل بالإصدار 0. عند الخطأ 409 اجلب أحدث إصدار وراجع العملية قبل إعادة المحاولة.
+تفرض PostgreSQL فرادة الرمز الموحّد داخل الوحدة والمستأجر. يبدأ السجل بالإصدار 0. عند الخطأ 409 اجلب أحدث إصدار وراجع العملية قبل إعادة المحاولة.
 
 يشترك الخادم وDbMigrator في تسجيل الوحدات. نفّذ الترحيلات عبر DbMigrator واستخدم مشاريع العقود للمراجع بين الوحدات.
 
-[GitHub](https://github.com/GhaylStack/ghayl-assets/tree/main/src/Modules/Assets) · [التطوير](development.md)
+[GitHub](https://github.com/GhaylStack/ghayl-assets/tree/codex/assets-release/src/Modules/Assets) · [التطوير](development.md)

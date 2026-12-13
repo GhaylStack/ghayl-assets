@@ -1,0 +1,16 @@
+# Release review · مراجعة الإصدار
+
+**Hold / معلّق** · [Draft](https://github.com/GhaylStack/ghayl-assets/pull/2) · [Evidence](docs/TEST-EVIDENCE.md) · [Scope](https://github.com/GhaylStack/ghayl-assets/pull/1)
+
+- [x] Verify pinned detached source, license notices, local Tajawal and both handbooks.
+- [x] Build Release with warnings as errors. Run product, architecture, HTTP, session and file selections.
+- [x] Exercise same-code units, membership and impersonation denial, competing checkout and transfer, service closure, replay and retirement.
+- [x] Check one automatic occurrence and one inbox item on repeat, QR download, missing vs wrong location and duplicate scan.
+- [x] Verify PostgreSQL migration, repeat, backup, restore, restart, 1,001st movement and scoped lookup measurements.
+- [x] Build and lint both clients. Inspect Chromium RTL/LTR and light/dark, run connected journeys and dependency audits.
+- [ ] Complete clean Linux Aspire startup with all serviced images after build network repair.
+- [ ] Independently verify clean Windows startup, EF metadata, Docker and both portals on the exact review SHA.
+- [ ] Validate physical reader workflow, assistive technology, load targets and operational recovery in the intended environment. Reconcile any pre-existing experimental data before use.
+- [ ] Coordinator to verify GitHub gates on the candidate SHA, security and licensing review, release artifacts, rollback and deployment authorization.
+
+نجح التحقق المحلي المحدد. تبقى تجربة التثبيت الكاملة على النظامين والأجهزة الفعلية والتحقق التشغيلي واعتماد المنسق. لا تمثّل هذه القائمة موافقة على الإصدار.
