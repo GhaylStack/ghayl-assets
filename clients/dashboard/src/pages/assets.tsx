@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from "react";
+import { useRef, useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "@/auth/use-auth";
@@ -32,6 +32,7 @@ function Register() {
   const scope = ["assets", user?.tenant, user?.id] as const;
   const [selected, select] = useState("");
   const [filter, setFilter] = useState("");
+  const lookup = useRef<HTMLInputElement>(null);
   const [search, setSearch] = useState<Record<string, string>>({});
   const units = useQuery({ queryKey: [...scope, "units"], queryFn: getUnits,
     enabled: canView && permissionsHydrated, retry: false, gcTime: 0 });
@@ -52,7 +53,10 @@ function Register() {
     const fields = Object.fromEntries(Array.from(new FormData(form), ([key, value]) => [key, String(value)] as const));
     mutation.mutate({
       ...fields, intervalDays: fields.intervalDays ? Number(fields.intervalDays) : undefined, code: code ?? String(fields.code), version, action,
-    }, { onSuccess: () => form.reset() });
+    }, { onSuccess: () => {
+      form.reset();
+      if (action === "scan") lookup.current?.select();
+    } });
   }
 
   if (!permissionsHydrated) return <p role="status">{t("product.loading")}</p>;
@@ -96,7 +100,7 @@ function Register() {
         <form key={unitId} className="grid min-w-0 gap-3 sm:col-span-2 sm:grid-cols-2 lg:grid-cols-3" onSubmit={e => {
           e.preventDefault(); setPage(1); setSearch(Object.fromEntries(Array.from(new FormData(e.currentTarget), ([k,v]) => [k, String(v).trim()])));
         }}>
-          <label className="min-w-0">{t("product.search")}<Input dir="ltr" name="search" maxLength={64} /></label>
+          <label className="min-w-0">{t("product.search")}<Input ref={lookup} dir="ltr" name="search" maxLength={64} /></label>
           <label>{t("product.category")}<Input name="category" dir="auto" maxLength={160} /></label>
           <label>{t("product.location")}<Input name="location" dir="auto" maxLength={160} /></label>
           <label>{t("product.round")}<Input name="round" dir="ltr" maxLength={36} /></label>
@@ -104,8 +108,9 @@ function Register() {
             const form = e.currentTarget.form!;
             (form.elements.namedItem("round") as HTMLInputElement).value = crypto.randomUUID();
             form.requestSubmit();
+            lookup.current?.select();
           }}>{t("product.start")}</Button>
-          <Button type="submit">{t("product.find")}</Button></div>
+          <Button className="bg-[var(--brand-800)]" type="submit">{t("product.find")}</Button></div>
         </form>
       </div>}
       {unitId && !units.error && <>
@@ -117,10 +122,10 @@ function Register() {
           <label>{t("product.category")}<Input dir="auto" name="category" required maxLength={160} /></label>
           <label>{t("product.location")}<Input dir="auto" name="location" required maxLength={160} /></label>
         </div>
-        <Button className="justify-self-start" disabled={busy} type="submit">{t("product.register")}</Button>
+        <Button className="justify-self-start bg-[var(--brand-800)]" disabled={busy} type="submit">{t("product.register")}</Button>
       </form>}
       {list.isPending && <p role="status">{t("product.loading")}</p>}
-      {!list.isError && list.data?.items.length === 0 && <p>{t("product.empty")}</p>}
+      {!list.isError && list.data?.items.length === 0 && <p role="status">{t("product.empty")}</p>}
       {!list.isError && list.data?.items.map(({ id, observed, code, version, data }) => (
         <article className={panel + " wrap-anywhere"} key={unitId + code + ":" + version}>
           <h2 className="font-mono text-lg font-semibold"><bdi dir="ltr">{code}</bdi></h2>
@@ -141,11 +146,11 @@ function Register() {
           {data.technician && <p>{t("product.technician")} · <bdi>{data.technician}</bdi></p>}
           <History id={id} unitId={unitId} version={version} />
           {search.round && <div className={panel}>
-            <strong>{t(!observed ? "product.absent" : observed === data.location ? "product.match" : "product.wrong")}</strong>
+            <strong role="status">{t(!observed ? "product.absent" : observed === data.location ? "product.match" : "product.wrong")}</strong>
             {observed && <bdi>{observed}</bdi>}
             {!observed && canEdit && <form onSubmit={e => submit(e, "scan", code, version)}>
               <label>{t("product.observed")}<Input name="location" dir="auto" maxLength={160} required /></label>
-              <Button disabled={busy}>{t("product.scan")}</Button>
+              <Button className="bg-[var(--brand-800)]" disabled={busy}>{t("product.scan")}</Button>
             </form>}
           </div>}
           {canEdit && data.status !== "retired" && <details>
@@ -175,7 +180,7 @@ function Register() {
               </label>}
               {(action === "plan" || action === "preventive" || action === "corrective") &&
                 <label>{t("product.due")}<Input name="due" type="date" required /></label>}
-              <Button disabled={busy} type="submit">{t(`product.${action}` as const)}</Button>
+              <Button className="bg-[var(--brand-800)]" disabled={busy} type="submit">{t(`product.${action}` as const)}</Button>
             </form>
           ))}
             </div>
