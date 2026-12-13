@@ -30,3 +30,6 @@
 - [x] Reconcile asset data on a separate local database container and write movements 1002 and 1003 after recovery.
 - [ ] Complete AS-07 with a physical reader. [Acceptance matrix](docs/ACCEPTANCE.md)
 - [ ] Repeat latency and capacity checks in the target environment. Resolve the remaining independent gates above.
+
+- [x] Populated rollback impact and same-host database and object-store restore with tenant denials at ab67080. [Evidence](docs/TEST-EVIDENCE.md)
+- [ ] Verify independent-host recovery and the exact reviewed commit in CI.

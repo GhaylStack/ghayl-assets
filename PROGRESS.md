@@ -49,3 +49,9 @@ Release build, 5/5 unit, 64/64 architecture, 6/6 product HTTP and 106/106 additi
 Next, print the UUID label, scan it with a physical keyboard reader in the correct unit and confirm duplicate, wrong-site and unauthorized behavior. Keep off-host paired recovery, clean installations, assistive technology, CI and deployment approval open. The coordinator updated the CI triggers. Billing remains a separate hosted runner dependency. No deployment or merge.
 
 ثبتت ثمانية شروط محليًا. بقي اختبار قارئ فعلي بعد اجتياز فحص الملصق والإدخال بلوحة المفاتيح. يلزم تكرار قياس السعة في بيئة مستقلة.
+
+## Paired recovery at ab67080
+
+On ab67080, an independent ZXing-C++ 3.2.2 software decoder read 32 deterministic UUID labels using the exact dashboard QR expression at width 320. Repeated with half-size and 90-degree rotation. All 96 payloads matched the UUID alone. This supplements the downloaded browser PNG pixel test above. Physical print and scan remain open.
+
+74 tables and 1 private objects matched on the same host. See [rollback impact](docs/TEST-EVIDENCE.md). Next verify independent-host recovery and hosted checks at the final commit.

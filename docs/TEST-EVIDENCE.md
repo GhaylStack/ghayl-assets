@@ -181,3 +181,13 @@ Zero assets had a movement count or maximum sequence different from their versio
 On the restored unit, 40 sequential authenticated loopback exact-code GETs including JSON parsing measured p50 303.4 ms and p95 662.3 ms (nearest ranks). Other laptop work was running concurrently. Treat this as a small local measurement. It does not establish production latency, concurrent capacity, a clean-host installation, or off-host database and object recovery.
 
 نجحت رحلتا الصيانة بحسابين في اللغتين. طابقت الاستعادة على المضيف نفسه ١٠٦٧ حركة و٢٧ أصلًا ومشاهدة واحدة. نجح التسليم والإرجاع بعد الاستعادة. لا يزال القارئ المادي والاسترداد خارج المضيف بحاجة إلى تحقق مستقل.
+
+## Populated recovery rehearsal Â· ab67080
+
+On ab67080, an independent ZXing-C++ 3.2.2 software decoder read 32 deterministic UUID labels using the exact dashboard QR expression at width 320. Repeated with half-size and 90-degree rotation. All 96 payloads matched the UUID alone. This supplements the downloaded browser PNG pixel test above. Physical print and scan remain open.
+
+Used isolated Windows Release binaries, PostgreSQL 18.7, Valkey and RustFS with synthetic data. Signed in, finalized a private file, checked its downloaded SHA-256 and denied metadata and download to another tenant. Stopped the writer, captured the database with pg_dump -Fc and read the object inventory. Restored the dump to a populated rehearsal copy before executing reverse SQL only on that copy. The reverse migration from 20261213112101_InitialAssets to 0 changed or removed assets.Movements, assets.Observations, assets.Records.
+
+Used pg_restore --exit-on-error with a fresh empty target and a separate object store. Compared deterministic row SHA-256 values for all 74 application and infrastructure tables, 961 rows including 214 audit entries. Manifest SHA-256 was 681f3a556474a36b016c7bcf193467c1f744473bd8eea2bbf6418631b1097a33. All 1 object digests matched. Reapplied migrations and restarted with fresh Valkey. Owner read and digest passed again, both cross-tenant access attempts were denied. Stopping the restored database yielded 503 on readiness and 200 on liveness. The source snapshot was unchanged.
+
+For rollback, suspend writes and jobs. Preserve the failed state and reconcile subsequent writes before reopening. Restore the matching binaries, databases and object versions to a fresh environment and compare row digests, audit history and permission checks. Do not run destructive reverse SQL on operational data. An independent recovery host is still required.
