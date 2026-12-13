@@ -285,7 +285,7 @@ public sealed class ProductBoundaryTests(GhaylWebApplicationFactory factory)
         var route = $"{Route}?unitId={unit}";
         using var created = await admin.PostAsJsonAsync(route, NewRecord("Camera"));
         created.EnsureSuccessStatusCode();
-        Task<Guid> GrantAsync(string permission) => PostIdAsync(admin, $"units/{unit}/grants",
+        async Task<Guid> GrantAsync(string permission) => await PostIdAsync(admin, $"units/{unit}/grants",
             new { id = unit, userId, permission, includeDescendants = false, validFromUtc = DateTimeOffset.UtcNow.AddDays(-1) });
         var grant = await GrantAsync(AssetsPermissions.View);
         await GrantAsync(AssetsPermissions.Manage);
@@ -299,6 +299,20 @@ public sealed class ProductBoundaryTests(GhaylWebApplicationFactory factory)
         var db = services.GetRequiredService<AssetsDbContext>();
         await using var blocker = await db.Database.BeginTransactionAsync();
         await db.Database.ExecuteSqlAsync($"SELECT pg_advisory_xact_lock(hashtextextended({tenantId}, 4104))");
+        await VerifyRevokedScanAsync(admin, worker, db, unit, grant, route, round);
+        using var denied = await worker.GetAsync(route + "&historyId=" + label);
+        denied.StatusCode.ShouldBe(HttpStatusCode.Forbidden);
+        using var hidden = await worker.GetAsync(route + "&search=" + label);
+        hidden.StatusCode.ShouldBe(HttpStatusCode.Forbidden);
+        (await db.Database.SqlQuery<int>($"""
+            SELECT COUNT(*)::int AS "Value" FROM assets."Observations"
+            WHERE "TenantId"={tenantId} AND "UnitId"={unit} AND "RoundId"={round}
+            """).SingleAsync()).ShouldBe(0);
+    }
+
+    private static async Task VerifyRevokedScanAsync(HttpClient admin, HttpClient worker, AssetsDbContext db,
+        Guid unit, Guid grant, string route, Guid round)
+    {
         var revoke = admin.PostAsync($"/api/v1/organizations/units/{unit}/grants/{grant}/revoke", null);
         Task<HttpResponseMessage>? scan = null;
         try
@@ -310,20 +324,12 @@ public sealed class ProductBoundaryTests(GhaylWebApplicationFactory factory)
         }
         finally
         {
-            await blocker.CommitAsync();
+            await db.Database.CurrentTransaction!.CommitAsync();
             using var revoked = await revoke;
             using var scanned = scan is null ? null : await scan;
             revoked.EnsureSuccessStatusCode();
             scanned?.StatusCode.ShouldBe(HttpStatusCode.Forbidden);
         }
-        using var denied = await worker.GetAsync(route + "&historyId=" + label);
-        denied.StatusCode.ShouldBe(HttpStatusCode.Forbidden);
-        using var hidden = await worker.GetAsync(route + "&search=" + label);
-        hidden.StatusCode.ShouldBe(HttpStatusCode.Forbidden);
-        (await db.Database.SqlQuery<int>($"""
-            SELECT COUNT(*)::int AS "Value" FROM assets."Observations"
-            WHERE "TenantId"={tenantId} AND "UnitId"={unit} AND "RoundId"={round}
-            """).SingleAsync()).ShouldBe(0);
     }
 
     [Theory]
