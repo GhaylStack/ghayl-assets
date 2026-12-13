@@ -85,4 +85,16 @@ public sealed class RulesTests
         Assert.Equal(Today.AddDays(31), done.NextService);
         Assert.Null(Rules.Apply(done, new("LT", 5, "cancelPlan"), Actor, Now.AddDays(1))!.NextService);
     }
+
+    [Fact]
+    public void ReturnAfterMovementOneThousandRemainsPossible()
+    {
+        var start = Rules.Apply(null, new("LT", 0, "register", "Laptop", "Store"), Actor, Now)!;
+        var full = start with { History = Enumerable.Repeat(start.History[0], 999).ToArray() };
+        var issued = Rules.Apply(full, new("LT", 999, "issue", "Staff"), Actor, Now)!;
+        var returned = Rules.Apply(issued, new("LT", 1000, "checkin"), Actor, Now)!;
+        Assert.Equal(1001, returned.History.Count);
+        Assert.Null(returned.Holder);
+        Assert.Equal("Staff", returned.History[^1].PreviousHolder);
+    }
 }

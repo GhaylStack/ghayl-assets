@@ -85,13 +85,17 @@ internal static class Records
     }
 
     internal static async Task<IResult> SaveAsync(Change request, AssetsDbContext db, ICurrentUser user,
-        IMultiTenantContextAccessor<AppTenantInfo> accessor, HttpContext http,
+        IMultiTenantContextAccessor<AppTenantInfo> accessor, System.Security.Claims.ClaimsPrincipal principal,
         IOrganizationParticipants organizations, IUserProfileService users, CancellationToken ct, Guid unitId = default, Guid? round = null)
     {
         var tenant = accessor.MultiTenantContext.TenantInfo?.Id;
         var actor = user.GetUserId();
-        if (!Allowed(tenant, user.GetTenant(), actor) || http.User.HasClaim(c => c.Type == ClaimConstants.ActorSubject))
+        if (!Allowed(tenant, user.GetTenant(), actor) || principal.HasClaim(c => c.Type == ClaimConstants.ActorSubject))
             return Results.Forbid();
+        await using var tx = await db.Database.BeginTransactionAsync(ct).ConfigureAwait(false);
+        // Share the organization lock with other writers, exclude grant and membership changes.
+        await db.Database.ExecuteSqlAsync($"SELECT pg_advisory_xact_lock_shared(hashtextextended({tenant}, 4104))", ct)
+            .ConfigureAwait(false);
         if (!await organizations.HasScopeAsync(actor, unitId, AssetsPermissions.View, ct).ConfigureAwait(false) ||
             !await organizations.HasScopeAsync(actor, unitId, AssetsPermissions.Manage, ct).ConfigureAwait(false) ||
             !await organizations.IsActiveUnitAsync(unitId, ct).ConfigureAwait(false)) return Results.Forbid();
@@ -102,7 +106,13 @@ internal static class Records
             .ConfigureAwait(false);
         if ((row?.Version ?? 0) != request.Version) return Results.Conflict();
         if (request.Action == "scan" && row is not null && !row.Retired && round is Guid batch && batch != Guid.Empty)
-            return await ScanAsync(db, row, request.Location, batch, actor, ct).ConfigureAwait(false);
+        {
+            var result = await ScanAsync(db, row, request.Location, batch, actor, ct).ConfigureAwait(false);
+            if (result is IStatusCodeHttpResult { StatusCode: StatusCodes.Status200OK }) await tx.CommitAsync(ct).ConfigureAwait(false);
+            return result;
+        }
+        if (request.Action == "plan" && !await organizations.IsActiveMemberAsync(actor, unitId, ct).ConfigureAwait(false))
+            return Results.UnprocessableEntity();
         if (request.Action is "issue" or "transfer")
         {
             if (!Guid.TryParse(request.Text, out var holder) ||
@@ -133,6 +143,7 @@ internal static class Records
         try
         {
             await db.SaveChangesAsync(ct).ConfigureAwait(false);
+            await tx.CommitAsync(ct).ConfigureAwait(false);
             return Results.Ok(new { code, operationId, version = request.Version + 1 });
         }
         catch (DbUpdateConcurrencyException)

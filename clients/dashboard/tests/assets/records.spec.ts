@@ -56,7 +56,7 @@ for (const culture of ["ar-OM", "en-US"]) {
       await expect(article.locator("a[download]")).toHaveAttribute("href", /^data:image\/png/);
       await article.locator("summary").last().press("Enter");
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-      await article.getByLabel(ar ? "مرجع المستلم الجديد" : "New custodian reference").fill("B");
+      await article.getByLabel(ar ? "معرّف حساب المستلم الجديد" : "New custodian user ID").fill("B");
       await article.getByRole("button", { name: ar ? "نقل العهدة" : "Transfer custody" }).click();
       await expect(article.getByText("B", { exact: true })).toBeVisible();
     });

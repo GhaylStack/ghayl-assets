@@ -20,7 +20,7 @@
   "product.name": "Asset name",
   "product.location": "Location",
   "product.register": "Register asset",
-  "product.holder": "Custodian reference",
+  "product.holder": "Custodian user ID",
   "product.issue": "Issue asset",
   "product.checkin": "Record return",
   "product.preventive": "Preventive service",
@@ -55,5 +55,15 @@
   "product.label": "Download QR label",
   "product.actions": "Manage asset",
   "product.reason": "Reason or findings",
-  "product.newHolder": "New custodian reference"
+  "product.newHolder": "New custodian user ID",
+  "product.scan": "Record observation",
+  "product.round": "Stocktake round ID",
+  "product.start": "New stocktake",
+  "product.observed": "Observed location",
+  "product.absent": "Not scanned",
+  "product.wrong": "Wrong location",
+  "product.match": "Location confirmed",
+  "product.technician": "Workshop technician",
+  "product.catalog": "Use a location or category already registered in this unit.",
+  "product.planHint": "Recurring plans require active unit membership."
 }

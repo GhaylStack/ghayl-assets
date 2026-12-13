@@ -1,3 +1,4 @@
+using Hangfire;
 using Asp.Versioning;
 using GhaylAssets.Modules.Organizations.Contracts;
 using GhaylAssets.Framework.Persistence;
@@ -26,6 +27,8 @@ public sealed class AssetsModule : IModule
         ArgumentNullException.ThrowIfNull(builder);
         PermissionConstants.Register(AssetsPermissions.All);
         builder.Services.AddSingleton<IOrganizationScopePermissions, AssetScope>();
+        builder.Services.AddScoped<ServicePlanJob>();
+        builder.Services.AddScoped<ServicePlanScanner>();
         builder.Services.AddHeroDbContext<AssetsDbContext>();
         builder.Services.AddScoped<IDbInitializer, AssetsDbInitializer>();
     }
@@ -38,6 +41,9 @@ public sealed class AssetsModule : IModule
     public void MapEndpoints(IEndpointRouteBuilder endpoints)
     {
         ArgumentNullException.ThrowIfNull(endpoints);
+        endpoints.ServiceProvider.GetService<IRecurringJobManager>()?.AddOrUpdate<ServicePlanJob>(
+            "assets-service-plans", job => job.RunAsync(CancellationToken.None), "*/15 * * * *",
+            new RecurringJobOptions { TimeZone = TimeZoneInfo.Utc });
         var versions = endpoints.NewApiVersionSet().HasApiVersion(new ApiVersion(1)).ReportApiVersions().Build();
         var group = endpoints.MapGroup("api/v{version:apiVersion}/assets")
             .WithTags("Assets")

@@ -236,7 +236,7 @@
   "product.name": "اسم الأصل",
   "product.location": "الموقع",
   "product.register": "تسجيل أصل",
-  "product.holder": "مرجع المستلم",
+  "product.holder": "معرّف حساب المستلم",
   "product.issue": "تسليم الأصل",
   "product.checkin": "تسجيل الاستلام",
   "product.preventive": "صيانة وقائية",
@@ -271,5 +271,15 @@
   "product.label": "تنزيل ملصق QR",
   "product.actions": "إدارة الأصل",
   "product.reason": "السبب أو الملاحظات",
-  "product.newHolder": "مرجع المستلم الجديد"
+  "product.newHolder": "معرّف حساب المستلم الجديد",
+  "product.scan": "تسجيل المشاهدة",
+  "product.round": "معرّف جولة الجرد",
+  "product.start": "بدء جرد جديد",
+  "product.observed": "الموقع الفعلي",
+  "product.absent": "لم يُمسح بعد",
+  "product.wrong": "موقع مختلف",
+  "product.match": "الموقع مطابق",
+  "product.technician": "فني الورشة",
+  "product.catalog": "اختر موقعًا أو تصنيفًا مسجّلًا مسبقًا في الوحدة.",
+  "product.planHint": "تتطلب الخطط الدورية عضوية نشطة في الوحدة."
 }

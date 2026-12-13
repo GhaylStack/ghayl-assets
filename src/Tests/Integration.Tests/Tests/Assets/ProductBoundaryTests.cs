@@ -1,3 +1,10 @@
+using System.IdentityModel.Tokens.Jwt;
+using GhaylAssets.Framework.Eventing.Abstractions;
+using GhaylAssets.Framework.Eventing.Outbox;
+using GhaylAssets.Framework.Eventing.Persistence;
+using GhaylAssets.Modules.Assets.Contracts.v1;
+using GhaylAssets.Modules.Assets.Features.v1;
+using GhaylAssets.Modules.Notifications.Data;
 using static Integration.Tests.Infrastructure.OrganizationScenario;
 using Finbuckle.MultiTenant;
 using Finbuckle.MultiTenant.Abstractions;
@@ -72,9 +79,8 @@ public sealed class ProductBoundaryTests(GhaylWebApplicationFactory factory)
         using var invalid = await first.PostAsJsonAsync(ownRoute,
             new { code = "P1", version = 1, action = "issue", text = Guid.NewGuid() });
         invalid.StatusCode.ShouldBe(HttpStatusCode.UnprocessableEntity);
-        var left = first.PostAsJsonAsync(ownRoute, new { code = "P1", version = 1, action = "issue", text = workerA });
-        var right = reloaded.PostAsJsonAsync(ownRoute, new { code = "P1", version = 1, action = "issue", text = workerB });
-        var responses = await Task.WhenAll(left, right);
+        var responses = await Task.WhenAll(
+            IssueAsync(first, ownRoute, workerA), IssueAsync(reloaded, ownRoute, workerB));
         using var responseA = responses[0];
         using var responseB = responses[1];
         responses.Count(x => x.StatusCode == HttpStatusCode.OK).ShouldBe(1);
@@ -113,6 +119,59 @@ public sealed class ProductBoundaryTests(GhaylWebApplicationFactory factory)
         (await first.GetStringAsync(ownRoute + "&search=" + id)).ShouldContain("Repaired");
         (await first.GetStringAsync(sibling + "&search=" + id)).ShouldNotContain("Repaired");
     }
+
+    [Fact]
+    public async Task ServicePlanAndInboxAreIdempotentAndImpersonationCannotWrite()
+    {
+        using var root = await _auth.CreateRootAdminClientAsync();
+        string tenantId = $"plan-{Guid.NewGuid():N}"[..13];
+        using var admin = await ProvisionAsync(root, tenantId);
+        var userId = Guid.Parse(new JwtSecurityTokenHandler().ReadJwtToken(
+            admin.DefaultRequestHeaders.Authorization!.Parameter!).Subject);
+        var unit = await UnitAsync(admin, await TypeAsync(admin));
+        await PostIdAsync(admin, $"units/{unit}/memberships", new { id = unit, userId,
+            validFromUtc = DateTimeOffset.UtcNow.AddDays(-1), isPrimary = false });
+        var route = $"{Route}?unitId={unit}";
+        using var delegated = await root.PostAsJsonAsync($"{TestConstants.IdentityBasePath}/impersonation/start",
+            new { targetUserId = userId.ToString(), targetTenantId = tenantId, reason = "Check asset access", durationMinutes = 15 });
+        delegated.EnsureSuccessStatusCode();
+        using var token = JsonDocument.Parse(await delegated.Content.ReadAsStringAsync());
+        using var acting = factory.CreateClient();
+        acting.DefaultRequestHeaders.Add("tenant", tenantId);
+        acting.DefaultRequestHeaders.Authorization = new("Bearer", token.RootElement.GetProperty("accessToken").GetString());
+        using var forbidden = await acting.PostAsJsonAsync(route, NewRecord("Denied"));
+        forbidden.StatusCode.ShouldBe(HttpStatusCode.Forbidden);
+
+        using var created = await admin.PostAsJsonAsync(route, NewRecord("Printer"));
+        created.EnsureSuccessStatusCode();
+        var operationId = Guid.NewGuid();
+        var plan = new { code = "P1", version = 1, action = "plan", intervalDays = 30, due = "2026-06-10", operationId };
+        using var scheduled = await admin.PostAsJsonAsync(route, plan);
+        scheduled.EnsureSuccessStatusCode();
+        using var retry = await admin.PostAsJsonAsync(route, plan);
+        retry.StatusCode.ShouldBe(HttpStatusCode.Conflict);
+        using var scope = factory.Services.CreateScope();
+        var services = scope.ServiceProvider;
+        var tenant = await services.GetRequiredService<IMultiTenantStore<AppTenantInfo>>().GetAsync(tenantId);
+        services.GetRequiredService<IMultiTenantContextSetter>().MultiTenantContext = new MultiTenantContext<AppTenantInfo>(tenant);
+        var scanner = services.GetRequiredService<ServicePlanScanner>();
+        (await scanner.ScanAsync()).ShouldBe(1);
+        (await scanner.ScanAsync()).ShouldBe(0);
+        var row = await services.GetRequiredService<EventingDbContext>().Set<OutboxMessage>()
+            .SingleAsync(x => x.TenantId == tenantId && x.Type.Contains(nameof(ServiceDue)));
+        var message = (ServiceDue)services.GetRequiredService<IEventSerializer>().Deserialize(row.Payload, row.Type)!;
+        var bus = factory.Services.GetRequiredService<IEventBus>();
+        await bus.PublishAsync(message);
+        await bus.PublishAsync(message);
+        (await services.GetRequiredService<NotificationsDbContext>().Notifications.CountAsync(x => x.Id == message.Id)).ShouldBe(1);
+        using var result = JsonDocument.Parse(await admin.GetStringAsync(route + "&filter=due"));
+        var asset = result.RootElement.GetProperty("items")[0];
+        asset.GetProperty("version").GetInt32().ShouldBe(3);
+        asset.GetProperty("data").GetProperty("serviceType").GetString().ShouldBe("preventive");
+    }
+
+    private static Task<HttpResponseMessage> IssueAsync(HttpClient client, string route, string worker) =>
+        client.PostAsJsonAsync(route, new { code = "P1", version = 1, action = "issue", text = worker });
 
     private static object NewRecord(string label) => new
     {

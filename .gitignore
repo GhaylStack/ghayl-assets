@@ -17,3 +17,7 @@ __pycache__/
 *.pyc
 *.pfx
 *.key
+
+# Local audit dead letters and runtime logs
+**/audit-dlq/
+**/logs/

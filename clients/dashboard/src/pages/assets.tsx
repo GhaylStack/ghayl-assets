@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { ApiRequestError } from "@/lib/api-client";
 import QRCode from "qrcode";
-import { getUnits, getRecords, saveRecord, type Change } from "@/api/assets";
+import { getHistory, getUnits, getRecords, saveRecord, type Change } from "@/api/assets";
 
 const panel = "grid min-w-0 gap-3 rounded-xl border border-[var(--color-border)] bg-[var(--color-card)] p-4";
 const subtle = "text-sm text-[var(--color-muted-foreground)]";
@@ -32,7 +32,7 @@ function Register() {
   const scope = ["assets", user?.tenant, user?.id] as const;
   const [selected, select] = useState("");
   const [filter, setFilter] = useState("");
-  const [search, setSearch] = useState("");
+  const [search, setSearch] = useState<Record<string, string>>({});
   const units = useQuery({ queryKey: [...scope, "units"], queryFn: getUnits,
     enabled: canView && permissionsHydrated, retry: false, gcTime: 0 });
   const unitId = (selected ? units.data?.find(u => u.id === selected) : units.data?.[0])?.id ?? "";
@@ -41,7 +41,7 @@ function Register() {
     enabled: canView && permissionsHydrated && !!unitId, retry: false, gcTime: 0,
   });
   const mutation = useMutation({
-    mutationFn: (change: Change) => saveRecord(unitId, change),
+    mutationFn: (change: Change) => saveRecord(unitId, change, search.round),
     onSuccess: () => client.invalidateQueries({ queryKey: scope }),
     retry: false, gcTime: 0,
   });
@@ -59,7 +59,7 @@ function Register() {
   if (!canView) return <p role="alert">{t("product.denied")}</p>;
   const error = units.error ?? list.error ?? mutation.error;
   const status = error instanceof ApiRequestError ? error.status : 0;
-  const date = new Intl.DateTimeFormat(i18n.language, { dateStyle: "medium", timeZone: "Asia/Muscat" });
+
   const busy = mutation.isPending;
 
   return (
@@ -81,7 +81,7 @@ function Register() {
       {!!units.data?.length && <div className={panel + " sm:grid-cols-2"}>
         <label>{t("product.unit")}
           <select className="block w-full rounded-md border bg-[var(--color-card)] p-2" value={unitId} disabled={busy}
-            onChange={e => { select(e.target.value); setPage(1); setSearch(""); mutation.reset(); }}>
+            onChange={e => { select(e.target.value); setPage(1); setSearch({}); mutation.reset(); }}>
             {units.data.map(u => <option key={u.id} value={u.id}>{i18n.dir() === "rtl" && u.arabicName || u.name}</option>)}
           </select>
         </label>
@@ -94,10 +94,18 @@ function Register() {
           </select>
         </label>
         <form key={unitId} className="flex flex-wrap items-end gap-2 sm:col-span-2" onSubmit={e => {
-          e.preventDefault(); setPage(1); setSearch(String(new FormData(e.currentTarget).get("search")).trim());
+          e.preventDefault(); setPage(1); setSearch(Object.fromEntries(Array.from(new FormData(e.currentTarget), ([k,v]) => [k, String(v).trim()])));
         }}>
           <label className="grow">{t("product.search")}<Input dir="ltr" name="search" maxLength={64} /></label>
-          <Button>{t("product.find")}</Button>
+          <label>{t("product.category")}<Input name="category" dir="auto" maxLength={160} /></label>
+          <label>{t("product.location")}<Input name="location" dir="auto" maxLength={160} /></label>
+          <label>{t("product.round")}<Input name="round" dir="ltr" maxLength={36} /></label>
+          <Button type="button" variant="outline" onClick={e => {
+            const form = e.currentTarget.form!;
+            (form.elements.namedItem("round") as HTMLInputElement).value = crypto.randomUUID();
+            form.requestSubmit();
+          }}>{t("product.start")}</Button>
+          <Button type="submit">{t("product.find")}</Button>
         </form>
       </div>}
       {unitId && !units.error && <>
@@ -113,7 +121,7 @@ function Register() {
       </form>}
       {list.isPending && <p role="status">{t("product.loading")}</p>}
       {!list.isError && list.data?.items.length === 0 && <p>{t("product.empty")}</p>}
-      {!list.isError && list.data?.items.map(({ id, code, version, data }) => (
+      {!list.isError && list.data?.items.map(({ id, observed, code, version, data }) => (
         <article className={panel + " wrap-anywhere"} key={unitId + code + ":" + version}>
           <h2 className="font-mono text-lg font-semibold"><bdi dir="ltr">{code}</bdi></h2>
           <Label id={id} />
@@ -129,21 +137,20 @@ function Register() {
             {data.due === list.data?.today && <strong> · {t("product.today")}</strong>}
             {data.due < (list.data?.today ?? "") &&  <strong className="text-[var(--color-destructive)]"> · {t("product.late")}</strong>}
           </p>}
-          <details>
-            <summary className="cursor-pointer">{t("product.history")} ({data.history.length})</summary>
-            <ol className="grid gap-2 pt-2">
-              {data.history.map((item, index) => (
-                <li key={index} className={subtle}>
-                  <span>{t(`product.${item.action}` as const)} · </span>
-                  <bdi>{item.note}</bdi> · <bdi>{item.location}</bdi> · <bdi>{item.category}</bdi>
-                  {item.due && <> · <bdi>{item.due}</bdi></>}
-                  {item.intervalDays && <> · {t("product.interval")} {item.intervalDays}</>} · {date.format(new Date(item.at))} · <bdi dir="ltr">{item.actor}</bdi>
-                </li>
-              ))}
-            </ol>
-          </details>
+          {data.serviceType && <p>{t(`product.${data.serviceType}` as const)}</p>}
+          {data.technician && <p>{t("product.technician")} · <bdi>{data.technician}</bdi></p>}
+          <History id={id} unitId={unitId} version={version} />
+          {search.round && <div className={panel}>
+            <strong>{t(!observed ? "product.absent" : observed === data.location ? "product.match" : "product.wrong")}</strong>
+            {observed && <bdi>{observed}</bdi>}
+            {!observed && canEdit && <form onSubmit={e => submit(e, "scan", code, version)}>
+              <label>{t("product.observed")}<Input name="location" dir="auto" maxLength={160} required /></label>
+              <Button disabled={busy}>{t("product.scan")}</Button>
+            </form>}
+          </div>}
           {canEdit && data.status !== "retired" && <details>
             <summary className="cursor-pointer font-semibold">{t("product.actions")}</summary>
+            <p className={subtle}>{t("product.catalog")} {t("product.planHint")}</p>
             <div className="grid gap-4 pt-3 sm:grid-cols-2">
             {([
             "classify", "plan", data.exception ? "found" : "missing",
@@ -183,4 +190,35 @@ function Register() {
       </>}
     </section>
   );
+}
+
+function History({ id, unitId, version }: { id: string; unitId: string; version: number }) {
+  const { t, i18n } = useTranslation("common");
+  const { user } = useAuth();
+  const [open, setOpen] = useState(false);
+  const [page, setPage] = useState(1);
+  const history = useQuery({
+    queryKey: ["assets", user?.tenant, user?.id, unitId, id, version, page],
+    queryFn: () => getHistory(unitId, id, page), enabled: open, gcTime: 0, retry: false,
+  });
+  const date = new Intl.DateTimeFormat(i18n.language, { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Muscat" });
+  return <details onToggle={e => setOpen(e.currentTarget.open)}>
+    <summary className="cursor-pointer">{t("product.history")} ({version})</summary>
+    {open && history.isPending && <p role="status">{t("product.loading")}</p>}
+    {history.isError && <p role="alert">{t("product.failure")}</p>}
+    {!history.isError && <ol className="grid gap-3 py-3">
+      {history.data?.items.map(({ sequence, movement: item }) => (
+        <li key={sequence} className={subtle}>
+          <strong>{sequence} · {t(`product.${item.action}` as const)}</strong>
+          <p><bdi>{item.note}</bdi> · <bdi>{item.location}</bdi> · <bdi>{item.category}</bdi></p>
+          {item.previousHolder && <p><bdi>{item.previousHolder}</bdi></p>}
+          {item.due && <p>{t("product.due")} · <bdi>{item.due}</bdi></p>}
+          {item.intervalDays && <p>{t("product.interval")} {item.intervalDays}</p>}
+          {date.format(new Date(item.at))} · <bdi dir="ltr">{item.actor}</bdi>
+        </li>
+      ))}
+    </ol>}
+    {page > 1 && <Button variant="outline" onClick={() => setPage(page - 1)}>{t("product.previous")}</Button>}
+    {history.data?.more && <Button variant="outline" onClick={() => setPage(page + 1)}>{t("product.next")}</Button>}
+  </details>;
 }
