@@ -3,6 +3,8 @@
 **Hold / معلّق** · [Draft](https://github.com/GhaylStack/ghayl-assets/pull/2) · [Evidence](docs/TEST-EVIDENCE.md) · [Scope](https://github.com/GhaylStack/ghayl-assets/pull/1)
 
 - [x] Verify pinned detached source, license notices, local Tajawal and both handbooks.
+- [x] Validate source and both rendered handbooks in Windows code page 1252 at 076849f.
+- [ ] Verify that a second operator can close service while preserving the intake technician, type and original due date in persisted history. Exercise both languages and both themes.
 - [x] Build Release with warnings as errors. Run product, architecture, HTTP, session and file selections.
 - [x] Exercise same-code units, membership and impersonation denial, competing checkout and transfer, service closure, replay and retirement.
 - [x] Check one automatic occurrence and one inbox item on repeat, QR download, missing vs wrong location and duplicate scan.

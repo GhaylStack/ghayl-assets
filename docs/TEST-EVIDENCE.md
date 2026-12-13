@@ -97,3 +97,18 @@ The [coordinator report](https://github.com/GhaylStack/ghayl-assets/blob/ba3cb82
 Clean Linux clone at ae2d059, `LocalResources__Lifetime=Session LocalResources__Prefix=assets-clean bash run-local.sh`. npm installed 295 admin and 292 dashboard packages. Aspire started and Mailpit became healthy. Developer certificate trust was partial. Aspire resource logs showed Alpine repository TLS errors during Valkey and RustFS builds and a Go proxy connection failure building gosu for PostgreSQL. A direct Docker retry confirmed untrusted TLS. A temporary build using the host trust bundle and proxy failed DNS resolution. No trust checks, pinned images or gates were relaxed. Restore trusted build networking and repeat. Windows is unavailable in this Linux environment.
 
 Base [Prepare foundation](https://github.com/GhaylStack/ghayl-assets/actions/runs/49101472941) and [Product CI](https://github.com/GhaylStack/ghayl-assets/actions/runs/49101472996) failed before verification according to the coordinator's billing review. PRs targeting build/initial-foundation do not match the current Product CI trigger. No runner was purchased or dispatched.
+
+## Windows source review · 076849f · 2026-12-13
+
+Python 3.13.16, Windows cp1252, UTF-8 mode off. Both source checks passed without an environment override. The handbook checker is absent on the implementation branch. Piping the read-only script from scope revision 0feeec5 verified 22 existing HTML pages and 574 local references, including both search indexes and document directions.
+
+~~~powershell
+python scripts/validate-repository.py
+python .github/scripts/check-product.py
+git show 0feeec5:scripts/check-handbook.py | python -
+git diff --check
+~~~
+
+The new completion fields are optional in stored JSON. No historical movements were rewritten. Run RulesTests, ProductBoundaryTests and tests/assets/records.spec.ts on this revision. This entry records source checks only. No application, browser or deployment result is inferred.
+
+نجح التحقق من المصدر وصفحات الدليل والروابط المحلية بإعدادات Windows الافتراضية. تبقى اختبارات التطبيق مستقلة عن هذا الفحص.

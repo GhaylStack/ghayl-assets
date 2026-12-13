@@ -1,10 +1,16 @@
 # Ghayl Assets · 2026-12-13
 
+## Windows follow-up · 076849f
+
+Resumed after [cycle two](docs/QA-CYCLE-2.md) at 3770cc0. New completion records keep the due date, service type and intake technician even when someone else closes the ticket. The bilingual history view labels the technician and both sides of a transfer. Older journal rows remain unchanged. Windows source and handbook checks passed with the default Python locale. Verify the expanded unit, HTTP and browser assertions before acceptance.
+
+يحفظ سجل الإتمام الجديد الموعد ونوع الصيانة والفني عند الاستلام حتى لو أغلق الطلب موظف آخر. لم تتغير الحركات القديمة. تبقى اختبارات التطبيق مطلوبة على النسخة الجديدة.
+
 [Draft PR 2](https://github.com/GhaylStack/ghayl-assets/pull/2) · codex/assets-release → build/initial-foundation at 6ca7bf9. The [research branch](https://github.com/GhaylStack/ghayl-assets/pull/1) remains separate. No merge, release or deployment.
 
 [Application checkpoint 6edbc68](https://github.com/GhaylStack/ghayl-assets/commit/6edbc685c81806c8d38d305acd76660dca55c9d3) includes the generated application, InitialAssets, scoped custody, maintenance, reminders, journal, stocktake, bilingual UI and connected tests. [Evidence and commands](docs/TEST-EVIDENCE.md) cover 165 selected .NET passes across two revisions, 6 mocked browser passes and two connected browser journeys. Read [limitations](KNOWN-LIMITATIONS.md) before acceptance. The model requested in product.json is gpt-6.3-astra with medium reasoning. The active session setting could not be independently confirmed.
 
-[Independent Windows evidence](https://github.com/GhaylStack/ghayl-assets/blob/ba3cb82481f7c7faa3e02f157938083ff5c5448b/WINDOWS-VERIFICATION.md) covers earlier checkpoints. 292416d passed four unit tests and failed HTTP compilation with CA2025. The fix and additional tests landed in ae2d059. Windows still needs an exact-head rerun with PYTHONUTF8=1.
+[Independent Windows evidence](https://github.com/GhaylStack/ghayl-assets/blob/0feeec5/WINDOWS-VERIFICATION.md) covers earlier checkpoints including a later run with five unit and six HTTP passes. Repeat on the candidate revision.
 
 ## QA follow-up · 6edbc68
 
