@@ -43,3 +43,5 @@ GitHub blocked runner allocation due to account payment or spending limits. No t
 - [Prepare foundation](https://github.com/GhaylStack/ghayl-assets/actions/runs/49101472941) · attempt 1 · failure
 
 تعذّر بدء المهام بسبب الفوترة. لم تُنفَّذ اختبارات التطبيق في هذه التشغيلات. راجع [معايير القبول](FEATURE-MATRIX.md) قبل اعتماد الإصدار.
+
+[Independent Windows checks by commit](WINDOWS-VERIFICATION.md) · [Implementation review](https://github.com/GhaylStack/ghayl-assets/pull/2)
