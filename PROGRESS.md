@@ -41,3 +41,11 @@ Compare the exact SHA with the PR. Inspect each Aspire resource and check both h
 ## Windows checkpoint · 91379bc
 
 Release build, 5/5 unit, 64/64 architecture, 6/6 product HTTP and 106/106 additional HTTP tests passed. Chromium mocked suite, 6 passed. Connected login passed in both languages. See [test evidence](docs/TEST-EVIDENCE.md). Resume with clean Windows startup, data-preserving recovery, paired off-host recovery and remaining scope scenarios. Keep the draft open.
+
+## Candidate 3a12752 · Windows acceptance
+
+[Acceptance](docs/ACCEPTANCE.md) and [results](docs/TEST-EVIDENCE.md#candidate-checks--3a12752) record 8 proved product checks and 1 external device dependency. All 5 unit, 64 architecture and 33 selected integration cases passed. Two distinct accounts completed both connected journeys. A fresh database container retained 1067 movements, 27 records and 1 observation. The return at 1001 and post-restore issue and return at 1002 and 1003 passed. The 40 small-unit lookup samples had p95 662.3 ms during concurrent local work. Retest capacity under controlled target conditions.
+
+Next, print the UUID label, scan it with a physical keyboard reader in the correct unit and confirm duplicate, wrong-site and unauthorized behavior. Keep off-host paired recovery, clean installations, assistive technology, CI and deployment approval open. The coordinator updated the CI triggers. Billing remains a separate hosted runner dependency. No deployment or merge.
+
+ثبتت ثمانية شروط محليًا. بقي اختبار قارئ فعلي بعد اجتياز فحص الملصق والإدخال بلوحة المفاتيح. يلزم تكرار قياس السعة في بيئة مستقلة.

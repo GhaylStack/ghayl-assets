@@ -4,7 +4,7 @@
 
 - [x] Verify pinned detached source, license notices, local Tajawal and both handbooks.
 - [x] Validate source and both rendered handbooks in Windows code page 1252 at 076849f.
-- [ ] Verify that a second operator can close service while preserving the intake technician, type and original due date in persisted history. Exercise both languages and both themes.
+- [x] Verify that a second operator can close service while preserving the intake technician, type and original due date in persisted history. Exercise both languages and both themes.
 - [x] Build Release with warnings as errors. Run product, architecture, HTTP, session and file selections.
 - [x] Exercise same-code units, membership and impersonation denial, competing checkout and transfer, service closure, replay and retirement.
 - [x] Check one automatic occurrence and one inbox item on repeat, QR download, missing vs wrong location and duplicate scan.
@@ -23,3 +23,10 @@
 
 - [x] Release build, both clients, scoped tests, authenticated bilingual smoke and isolated database inventory restore. [Evidence](docs/TEST-EVIDENCE.md)
 - [ ] Confirm clean-host startup, full P0/P1 journeys, production recovery, off-host recovery, accessibility, performance and CI at the final candidate.
+
+## Current product review · 3a12752
+
+- [x] Verify two-account completion, scoped QR input, grant revocation ahead of scan, two due pages and preserved service details after restart. [Evidence](docs/TEST-EVIDENCE.md#connected-acceptance-and-recovery)
+- [x] Reconcile asset data on a separate local database container and write movements 1002 and 1003 after recovery.
+- [ ] Complete AS-07 with a physical reader. [Acceptance matrix](docs/ACCEPTANCE.md)
+- [ ] Repeat latency and capacity checks in the target environment. Resolve the remaining independent gates above.

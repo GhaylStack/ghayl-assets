@@ -125,3 +125,59 @@ Existing Windows 11 Pro, SDK 11.0.101, Docker Linux 29.10.1, PostgreSQL 18.7, Ru
 - A separate seeded run reached /health/ready HTTP 200. Chromium signed in with two independent Acme tenant administrator sessions at 360 px Arabic RTL and 1440 px English LTR, read the authenticated profile and opened /assets without horizontal overflow. On a separate empty PostgreSQL fixture, EF generated the reverse SQL and psql executed it with ON_ERROR_STOP. DbMigrator then restored the original schema, table, column name, type and nullability inventory. Result: reversed 20261213112101_InitialAssets to 0 reapplied 667 columns. No operational data was downgraded. A signed-in browser created a synthetic record through the dashboard API client, reloaded and confirmed it persisted.
 
 Reproduce from the solution root using the project and filters in product.json. Use dotnet build src/GhaylAssets.slnx -c Release -warnaserror -m:2, dotnet test for each project with -c Release --no-build and the indicated filters, npm run build per client and the Chromium product spec with --workers=1. The live probe ran the Release API and Vite directly with test-only PostgreSQL, Valkey, RustFS and Mailpit. No stock Aspire startup, clean OS install, production data rollback, off-host object recovery or final CI pass is inferred.
+
+## Candidate checks · 3a12752
+
+2026-12-13 on the existing Windows laptop. [Source](https://github.com/GhaylStack/ghayl-assets/commit/3a1275209039b86286a67b0d5e898355efb0ce7a) includes the shared permission and theme fixes. The first build at eb1ff75 rejected two CA2025 findings in the new grant-revocation test. Awaiting the grant and keeping queued HTTP calls within their clients’ lifetimes resolved both without suppressions. Source validation and the test selection check passed at both revisions. No migration or schema change.
+
+~~~powershell
+$env:DOTNET_PROCESSOR_COUNT = "2"
+python scripts/validate-repository.py
+python .github/scripts/check-product.py
+dotnet build src/GhaylAssets.slnx -c Release -warnaserror -m:2 --no-restore
+dotnet test src/Tests/Assets.Tests/Assets.Tests.csproj -c Release --no-build
+dotnet test src/Tests/Architecture.Tests/Architecture.Tests.csproj -c Release --no-build
+dotnet test src/Tests/Integration.Tests/Integration.Tests.csproj -c Release --no-build --filter 'FullyQualifiedName~ProductBoundaryTests|FullyQualifiedName~TenantThemeCacheTests|FullyQualifiedName~TenantThemeTests|FullyQualifiedName~TenantHeaderOverrideTests|FullyQualifiedName~PermissionCacheInvalidationTests'
+~~~
+
+Release build passed with zero warnings and zero errors. The three local TRX reports recorded 5/5 unit, 64/64 architecture and 33/33 integration cases, zero skipped. HTTP breakdown from the last TRX report follows.
+
+| Suite | Passed | Checks |
+| --- | ---: | --- |
+| [ProductBoundaryTests](../src/Tests/Integration.Tests/Tests/Assets/ProductBoundaryTests.cs) | 7 | Tenant and sibling-unit tag reuse, normalized duplicates, foreign history denial, impersonation, disabled member, competing issues and replayed operation ID, held retirement, invalid transfers, intake, notes, completion replay, observation conflicts and job retry |
+| PermissionCacheInvalidationTests | 5 | Permission changes |
+| TenantHeaderOverrideTests | 8 | Tenant selection |
+| TenantThemeCacheTests | 1 | Cache isolation |
+| TenantThemeTests | 12 | Tenant branding |
+
+For the queued stocktake cases the fixture observed two PostgreSQL waiters before releasing the blocking transaction. Transfer and retirement first yielded 409 for a stale scan. Revoking View ahead of a waiting scan yielded 403 for the scan, history and label lookup. All three left zero observations for their round. A separate test checked that replaying the scanner and delivering the event twice produced one preventive ticket and one notification, leaving a due plan’s open corrective repair untouched. Invalid move and category filters containing a null character were rejected.
+
+The unchanged dashboard at eb1ff75 passed all 6 mocked Chromium cases with one worker using tests/assets/records.spec.ts on an isolated Vite port. The test server was stopped after the sixth result when automatic teardown stalled. The runner reported 6 passed. Mocked realtime negotiation warnings do not demonstrate realtime connectivity.
+
+نجح البناء واختبار الوحدة والمعمارية و٣٣ حالة تكامل، منها سبع للأصول. لم تُسجّل أي مشاهدة عند سبق التقاعد أو نقل العهدة أو سحب صلاحية القراءة لعملية الجرد المنتظرة.
+
+## Connected acceptance and recovery
+
+[3a12752](https://github.com/GhaylStack/ghayl-assets/commit/3a1275209039b86286a67b0d5e898355efb0ce7a) · Windows laptop · 13 December 2026. A private local wrapper started fresh PostgreSQL 18.7 Alpine, Valkey, RustFS and Mailpit containers with synthetic data, applied DbMigrator apply --seed and seed-demo, and ran the Release API at https://localhost:16716 with Vite on localhost:16717. Readiness returned 200. The wrapper used local certificate trust and issued sessions via the API. Test services were stopped after verification.
+
+**Browser and HTTP.** Use [the connected fixture](ACCEPTANCE.md#connected-fixture) and run `node --use-system-ca clients/dashboard/tests/assets/live.mjs`. The test used the seeded Acme admin and a separate seeded member with a fresh role granting Assets View and Manage plus unit grants. The two holder IDs were these same synthetic users. No route mocks.
+
+- Chromium completed eight movements each in English LTR light 1280×900 and Arabic RTL dark 390×900, using keyboard actions and a mixed-script device name. No horizontal overflow. The first account registered, issued, transferred, scheduled corrective service due 2026-06-09, recorded the return and admitted the device. A fresh browser context with the second account finished service and retired it. Both histories showed the first account as technician, the second as closer, the original date, type, notes and retirement reason. Direct issue and scheduling attempts after retirement returned 422.
+- Downloaded PNG filenames matched the asset UUID. The center pixels of every QR module matched a locally generated matrix for that UUID alone. Anonymous lookup returned 401. Keyboard input of the label and Enter returned only the corresponding record. This checks the generated bitmap and input path. A physical reader and independent optical decoding remain untested.
+- Site and category filtering matched after moving and reclassifying. Transfer against check-in at one version returned one success and one conflict. One unobserved record and one wrong-site observation appeared separately. Duplicate scan returned 409. Across two due-list pages, 20 records due yesterday appeared before one due today and the future record stayed outside. The fixed Muscat midnight boundary is covered by RulesTests.ScopeAndDate.
+
+**Data recovery.** Register a dedicated HISTORY asset at Site A by HTTP. In the disposable database only, use generate_series(2,999) to copy its registration movement with fresh movement and operation IDs, alternating move locations Site B and Site A. Synchronize Records.Version and the single latest movement in its payload to sequence 999 in the same transaction. The 998 intermediate rows are synthetic. Live issue and check-in produced 1000 and 1001. Verify the newest pair, their matching holder, cleared custody and a single registration on page 51.
+
+Stop the source API, take a custom-format pg_dump, pipe to pg_restore --exit-on-error on an empty second PostgreSQL container, then point DbMigrator and the API at that copy. Compare counts and MD5 of concatenated row_to_json text ordered by row ID before restore, after restore and after migration reapplication and authenticated restart reads. All three snapshots agreed.
+
+| Table | Rows | Fixture comparison digest |
+| --- | ---: | --- |
+| Movements | 1067 | f04d3486821edc7e392b1f238f2c8696 |
+| Records | 27 | 4b447839602aeed09fc60065f1b33f51 |
+| Observations | 1 | 0ff613b37f4520b4180b20bc186a5503 |
+
+Zero assets had a movement count or maximum sequence different from their version or a minimum sequence other than 1. Coupled with the unique sequence index this checks continuity. Authenticated reads reconfirmed both service histories, issue 1000, return 1001 and page 51. New writes on the restored system produced issue 1002, duplicate rejection 409 and check-in 1003 with no remaining holder.
+
+On the restored unit, 40 sequential authenticated loopback exact-code GETs including JSON parsing measured p50 303.4 ms and p95 662.3 ms (nearest ranks). Other laptop work was running concurrently. Treat this as a small local measurement. It does not establish production latency, concurrent capacity, a clean-host installation, or off-host database and object recovery.
+
+نجحت رحلتا الصيانة بحسابين في اللغتين. طابقت الاستعادة على المضيف نفسه ١٠٦٧ حركة و٢٧ أصلًا ومشاهدة واحدة. نجح التسليم والإرجاع بعد الاستعادة. لا يزال القارئ المادي والاسترداد خارج المضيف بحاجة إلى تحقق مستقل.
