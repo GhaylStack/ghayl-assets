@@ -27,9 +27,7 @@ for name in ["Api", "DbMigrator", "Migrations.PostgreSQL"]:
     if name.startswith("Migrations"):
         continue
     api = base / "Program.cs"
-    for token in ["Contracts.CatalogContractsMarker", "CatalogModule"]:
-        old = f"        typeof({app}.Modules.Catalog." + token + "),"
-        insert(api, old, old.replace("Catalog", module))
+    # Assets exposes minimal APIs and integration events, no Mediator messages.
     insert(api, "    typeof(CatalogModule).Assembly,",
            f"    typeof({app}.Modules.{module}.{module}Module).Assembly,")
 

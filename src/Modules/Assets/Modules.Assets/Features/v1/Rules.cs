@@ -53,15 +53,15 @@ internal static class Rules
             "checkin" when current.Holder is not null => current with { Holder = null },
             "corrective" or "preventive" when current.Status == "ready" &&
                 change.Due is { Year: >= 1900 } && Valid(note) =>
-                current with { Status = "scheduled", Due = change.Due },
+                current with { Status = "scheduled", Due = change.Due, ServiceType = change.Action },
             "intake" when current.Status == "scheduled" && current.Holder is null =>
-                current with { Status = "workshop" },
+                current with { Status = "workshop", Technician = actor },
             "finish" when current.Status == "workshop" && Valid(note) && now >= current.History[^1].At =>
                 current with
                 {
-                    Status = "ready", Due = null,
+                    Status = "ready", Due = null, ServiceType = null, Technician = null,
                     NextService = current.IntervalDays is int days &&
-                        current.History.Last(x => x.Action is "preventive" or "corrective").Action == "preventive"
+                        current.ServiceType == "preventive"
                         ? Today(now).AddDays(days) : current.NextService
                 },
             _ => null
@@ -70,7 +70,7 @@ internal static class Rules
         if (next is null) return null;
         var detail = change.Action is "checkin" or "intake" or "plan" or "cancelPlan" or "move" or "classify" ? string.Empty : note;
         var movement = new Movement(change.Action, detail, change.Action == "plan" ? next.NextService : next.Due,
-            actor, now, next.Location, next.Category, next.IntervalDays);
+            actor, now, next.Location, next.Category, next.IntervalDays, current.Holder, next.Holder);
         return next with { History = [.. current.History, movement] };
     }
 }

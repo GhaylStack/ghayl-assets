@@ -32,10 +32,14 @@ public sealed class ProductBoundaryTests(GhaylWebApplicationFactory factory)
         string tenantId = $"first-{suffix}";
         using var first = await ProvisionAsync(root, tenantId);
         using var second = await ProvisionAsync(root, $"other-{suffix}");
-        using var basic = await MemberAsync(first, tenantId);
+        var unit = await UnitAsync(first, await TypeAsync(first));
+        var (workerA, basicClient) = await MemberAsync(first, tenantId, unit);
+        using var basic = basicClient;
+        var (workerB, secondClient) = await MemberAsync(first, tenantId, unit);
+        using var memberB = secondClient;
 
         var type = await TypeAsync(first);
-        var ownRoute = $"{Route}?unitId={await UnitAsync(first, type)}";
+        var ownRoute = $"{Route}?unitId={unit}";
         var sibling = $"{Route}?unitId={await UnitAsync(first, type)}";
         var otherRoute = $"{Route}?unitId={await UnitAsync(second, await TypeAsync(second))}";
         using var created = await first.PostAsJsonAsync(ownRoute, NewRecord("Muscat"));
@@ -65,8 +69,11 @@ public sealed class ProductBoundaryTests(GhaylWebApplicationFactory factory)
         var other = await second.GetStringAsync(otherRoute);
         other.ShouldContain("Dhofar");
         other.ShouldNotContain("Muscat");
-        var left = first.PostAsJsonAsync(ownRoute, new { code = "P1", version = 1, action = "issue", text = "Worker-A" });
-        var right = reloaded.PostAsJsonAsync(ownRoute, new { code = "P1", version = 1, action = "issue", text = "Worker-B" });
+        using var invalid = await first.PostAsJsonAsync(ownRoute,
+            new { code = "P1", version = 1, action = "issue", text = Guid.NewGuid() });
+        invalid.StatusCode.ShouldBe(HttpStatusCode.UnprocessableEntity);
+        var left = first.PostAsJsonAsync(ownRoute, new { code = "P1", version = 1, action = "issue", text = workerA });
+        var right = reloaded.PostAsJsonAsync(ownRoute, new { code = "P1", version = 1, action = "issue", text = workerB });
         var responses = await Task.WhenAll(left, right);
         using var responseA = responses[0];
         using var responseB = responses[1];
@@ -76,24 +83,33 @@ public sealed class ProductBoundaryTests(GhaylWebApplicationFactory factory)
         var asset = state.RootElement.GetProperty("items")[0];
         asset.GetProperty("version").GetInt32().ShouldBe(2);
         asset.GetProperty("data").GetProperty("holder").GetString()
-            .ShouldBe(responseA.IsSuccessStatusCode ? "Worker-A" : "Worker-B");
-        asset.GetProperty("data").GetProperty("history").GetArrayLength().ShouldBe(2);
+            .ShouldBe(responseA.IsSuccessStatusCode ? workerA : workerB);
+        var id = asset.GetProperty("id").GetGuid();
+        using var history = JsonDocument.Parse(await first.GetStringAsync(ownRoute + "&historyId=" + id));
+        history.RootElement.GetProperty("items").GetArrayLength().ShouldBe(2);
+        var successor = responseA.IsSuccessStatusCode ? workerB : workerA;
         async Task SaveAsync(int version, string action, string? text = null, string? due = null,
             HttpStatusCode expected = HttpStatusCode.OK)
         {
             using var result = await first.PostAsJsonAsync(ownRoute, new { code = "P1", version, action, text, due });
             result.StatusCode.ShouldBe(expected);
         }
-        await SaveAsync(2, "transfer", "Worker-C");
+        await SaveAsync(2, "transfer", successor);
         await SaveAsync(3, "corrective", "Screen", "2020-01-01");
-        (await first.GetStringAsync(ownRoute + "&filter=due")).ShouldContain("Worker-C");
+        (await first.GetStringAsync(ownRoute + "&filter=due")).ShouldContain(successor);
         await SaveAsync(4, "intake", expected: HttpStatusCode.UnprocessableEntity);
         await SaveAsync(4, "checkin");
         await SaveAsync(5, "intake");
         await SaveAsync(6, "finish", "Repaired");
         await SaveAsync(6, "finish", "Repaired", expected: HttpStatusCode.Conflict);
         (await first.GetStringAsync(ownRoute + "&filter=due")).ShouldNotContain("P1");
-        var id = asset.GetProperty("id").GetGuid();
+        var round = Guid.NewGuid();
+        var scan = new { code = "P1", version = 7, action = "scan", location = "Other" };
+        using var scanned = await first.PostAsJsonAsync(ownRoute + "&round=" + round, scan);
+        scanned.StatusCode.ShouldBe(HttpStatusCode.OK);
+        using var twice = await first.PostAsJsonAsync(ownRoute + "&round=" + round, scan);
+        twice.StatusCode.ShouldBe(HttpStatusCode.Conflict);
+        (await first.GetStringAsync(ownRoute + "&round=" + round)).ShouldContain("Other");
         (await first.GetStringAsync(ownRoute + "&search=" + id)).ShouldContain("Repaired");
         (await first.GetStringAsync(sibling + "&search=" + id)).ShouldNotContain("Repaired");
     }
@@ -111,7 +127,7 @@ public sealed class ProductBoundaryTests(GhaylWebApplicationFactory factory)
         write.StatusCode.ShouldBe(status);
     }
 
-    private async Task<HttpClient> MemberAsync(HttpClient admin, string tenantId)
+    private async Task<(string, HttpClient)> MemberAsync(HttpClient admin, string tenantId, Guid unit)
     {
         string name = "member" + Guid.NewGuid().ToString("N")[..10];
         string email = $"{name}@example.com";
@@ -130,7 +146,9 @@ public sealed class ProductBoundaryTests(GhaylWebApplicationFactory factory)
         var member = await users.FindByEmailAsync(email);
         member!.EmailConfirmed = true;
         (await users.UpdateAsync(member)).Succeeded.ShouldBeTrue();
-        return await _auth.CreateAuthenticatedClientAsync(email, TestConstants.DefaultPassword, tenantId);
+        await PostIdAsync(admin, $"units/{unit}/memberships", new { id = unit, userId = Guid.Parse(member.Id),
+            isPrimary = true, validFromUtc = DateTimeOffset.UtcNow.AddDays(-1) });
+        return (member.Id, await _auth.CreateAuthenticatedClientAsync(email, TestConstants.DefaultPassword, tenantId));
     }
 
     private async Task<HttpClient> ProvisionAsync(HttpClient root, string tenantId)

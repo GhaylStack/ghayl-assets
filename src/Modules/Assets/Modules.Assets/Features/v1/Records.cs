@@ -1,3 +1,4 @@
+using GhaylAssets.Modules.Identity.Contracts.Services;
 using GhaylAssets.Modules.Organizations.Contracts;
 using GhaylAssets.Modules.Assets.Contracts.Authorization;
 using System.Text.Json;
@@ -20,7 +21,7 @@ internal static class Records
         string.Equals(tenant, claim, StringComparison.Ordinal) &&
         !string.Equals(tenant, "root", StringComparison.OrdinalIgnoreCase);
 
-    private static Document Read(Entry entry) =>
+    internal static Document Read(Entry entry) =>
         JsonSerializer.Deserialize<Document>(entry.Payload, JsonSerializerOptions.Web)
         ?? throw new InvalidDataException();
 
@@ -37,7 +38,8 @@ internal static class Records
 
     internal static async Task<IResult> ListAsync(AssetsDbContext db, ICurrentUser user,
         IMultiTenantContextAccessor<AppTenantInfo> accessor, IOrganizationParticipants organizations,
-        CancellationToken ct, Guid unitId = default, int page = 1, string? filter = null, string? search = null)
+        CancellationToken ct, Guid unitId = default, int page = 1, string? filter = null, string? search = null,
+        string? location = null, string? category = null, Guid? historyId = null, Guid? round = null)
     {
         var tenant = accessor.MultiTenantContext.TenantInfo?.Id;
         if (!Allowed(tenant, user.GetTenant(), user.GetUserId())) return Results.Forbid();
@@ -45,8 +47,22 @@ internal static class Records
             !await organizations.IsActiveUnitAsync(unitId, ct).ConfigureAwait(false)) return Results.Forbid();
         if (page is < 1 or > 100000 || search?.Length > 64 || filter is not (null or "due" or "missing"))
             return Results.BadRequest();
+        if (historyId is Guid assetId)
+        {
+            var events = await db.Set<Journal>().AsNoTracking()
+                .Where(x => x.TenantId == tenant && x.UnitId == unitId && x.AssetId == assetId)
+                .OrderByDescending(x => x.Sequence).Skip((page - 1) * 20).Take(21).ToListAsync(ct).ConfigureAwait(false);
+            return Results.Ok(new { more = events.Count > 20, items = events.Take(20).Select(x => new
+            {
+                x.Sequence, x.OperationId, movement = JsonSerializer.Deserialize<Movement>(x.Payload, JsonSerializerOptions.Web)
+            }) });
+        }
+        if (location?.Length > 160 || category?.Length > 160) return Results.BadRequest();
         var today = Rules.Today(TimeProvider.System.GetUtcNow());
         var query = db.Entries.AsNoTracking().Where(x => x.TenantId == tenant && x.UnitId == unitId);
+        if (location is not null) query = query.Where(x => x.Location == location);
+        if (category is not null) query = query.Where(x => x.Category == category);
+        if (round.HasValue) query = query.Where(x => !x.Retired);
         if (filter == "due") query = query.Where(x => x.Reminder <= today);
         if (filter == "missing") query = query.Where(x => x.HasException);
         if (!string.IsNullOrWhiteSpace(search))
@@ -56,17 +72,21 @@ internal static class Records
             query = query.Where(x => x.Id == id || x.Code == code);
         }
         var rows = await query.OrderBy(x => x.Code).Skip((page - 1) * 20).Take(21).ToListAsync(ct).ConfigureAwait(false);
+        var ids = rows.Select(x => x.Id).ToArray();
+        var observations = await db.Set<Observation>().AsNoTracking()
+            .Where(x => x.TenantId == tenant && x.UnitId == unitId && x.RoundId == round && ids.Contains(x.AssetId))
+            .ToDictionaryAsync(x => x.AssetId, x => x.Location, ct).ConfigureAwait(false);
         return Results.Ok(new
         {
             more = rows.Count > 20,
             today,
-            items = rows.Take(20).Select(x => new { x.Id, x.Code, x.Version, data = Read(x) }).ToArray()
+            items = rows.Take(20).Select(x => new { x.Id, x.Code, x.Version, observed = observations.GetValueOrDefault(x.Id), data = Read(x) }).ToArray()
         });
     }
 
     internal static async Task<IResult> SaveAsync(Change request, AssetsDbContext db, ICurrentUser user,
         IMultiTenantContextAccessor<AppTenantInfo> accessor, HttpContext http,
-        IOrganizationParticipants organizations, CancellationToken ct, Guid unitId = default)
+        IOrganizationParticipants organizations, IUserProfileService users, CancellationToken ct, Guid unitId = default, Guid? round = null)
     {
         var tenant = accessor.MultiTenantContext.TenantInfo?.Id;
         var actor = user.GetUserId();
@@ -81,31 +101,82 @@ internal static class Records
         var row = await db.Entries.SingleOrDefaultAsync(x => x.TenantId == tenant && x.UnitId == unitId && x.Code == code, ct)
             .ConfigureAwait(false);
         if ((row?.Version ?? 0) != request.Version) return Results.Conflict();
+        if (request.Action == "scan" && row is not null && !row.Retired && round is Guid batch && batch != Guid.Empty)
+            return await ScanAsync(db, row, request.Location, batch, actor, ct).ConfigureAwait(false);
+        if (request.Action is "issue" or "transfer")
+        {
+            if (!Guid.TryParse(request.Text, out var holder) ||
+                !await organizations.IsActiveMemberAsync(holder, unitId, ct).ConfigureAwait(false) ||
+                !(await users.GetAsync(holder.ToString(), ct).ConfigureAwait(false)).IsActive)
+                return Results.UnprocessableEntity();
+            request = request with { Text = holder.ToString() };
+        }
+        if (request.Action is "move" or "classify")
+        {
+            var value = (request.Action == "move" ? request.Location : request.Category)?.Trim();
+            var register = db.Entries.Where(x => x.TenantId == tenant && x.UnitId == unitId);
+            if (!await register.AnyAsync(x => request.Action == "move" ? x.Location == value : x.Category == value, ct)
+                .ConfigureAwait(false)) return Results.UnprocessableEntity();
+        }
         var next = Rules.Apply(row is null ? null : Read(row), request, actor, TimeProvider.System.GetUtcNow());
         if (next is null) return Results.UnprocessableEntity();
-        var payload = JsonSerializer.Serialize(next, JsonSerializerOptions.Web);
+
         if (row is null)
         {
-            row = new Entry { TenantId = tenant!, UnitId = unitId, Code = code, Version = 1, Payload = payload };
+            row = new Entry { TenantId = tenant!, UnitId = unitId, Code = code, Version = 0, Payload = string.Empty };
             db.Entries.Add(row);
         }
-        else
-        {
-            row.Payload = payload;
-            row.Version++;
-        }
-
-        row.Reminder = Reminder(next);
-        row.HasException = next.Exception is not null;
+        if (request.Action == "plan") row.Planner = actor;
+        var operationId = request.OperationId ?? Guid.NewGuid();
+        Append(db, row, next, operationId);
 
         try
         {
             await db.SaveChangesAsync(ct).ConfigureAwait(false);
-            return Results.Ok(new { code, version = request.Version + 1 });
+            return Results.Ok(new { code, operationId, version = request.Version + 1 });
         }
         catch (DbUpdateConcurrencyException)
         {
             return Results.Conflict();
+        }
+        catch (DbUpdateException error) when (error.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation })
+        {
+            return Results.Conflict();
+        }
+    }
+
+    internal static void Append(AssetsDbContext db, Entry row, Document next, Guid operationId)
+    {
+        var movement = next.History[^1];
+        row.Version++;
+        row.Payload = JsonSerializer.Serialize(next with { History = [movement] }, JsonSerializerOptions.Web);
+        row.Reminder = Reminder(next);
+        row.HasException = next.Exception is not null;
+        row.Location = next.Location;
+        row.Category = next.Category;
+        row.Retired = next.Status == "retired";
+        row.PlanDue = next.Status == "ready" ? next.NextService : null;
+        db.Set<Journal>().Add(new Journal
+        {
+            TenantId = row.TenantId, UnitId = row.UnitId, AssetId = row.Id, Sequence = row.Version,
+            OperationId = operationId, Payload = JsonSerializer.Serialize(movement, JsonSerializerOptions.Web)
+        });
+    }
+
+    private static async Task<IResult> ScanAsync(AssetsDbContext db, Entry row, string? location, Guid round,
+        Guid actor, CancellationToken ct)
+    {
+        if (string.IsNullOrWhiteSpace(location) || location.Length > 160 || location.Any(char.IsControl))
+            return Results.BadRequest();
+        db.Set<Observation>().Add(new Observation
+        {
+            TenantId = row.TenantId, UnitId = row.UnitId, AssetId = row.Id, Actor = actor,
+            At = TimeProvider.System.GetUtcNow(), Location = location.Trim(), RoundId = round
+        });
+        try
+        {
+            await db.SaveChangesAsync(ct).ConfigureAwait(false);
+            return Results.Ok(new { row.Code, row.Version });
         }
         catch (DbUpdateException error) when (error.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation })
         {
