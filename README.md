@@ -1,9 +1,35 @@
-# Ghayl Assets | غيل للأصول
+# Ghayl Assets
 
-Asset custody and maintenance. العهدة وصيانة الأصول.
+[العربية](README.ar.md) · [GitHub](https://github.com/GhaylStack/ghayl-assets) · [Actions](https://github.com/GhaylStack/ghayl-assets/actions)
 
-Private development repository. Competitor research completed on 13 December 2026; initial implementation and bilingual GhaylStack-style documentation are being integrated. No production release is claimed.
+A custodian can check who holds a device, arrange service and see when it returns to circulation.
 
-مستودع تطوير خاص. أُنجزت دراسة المنافسين وتُدمج النسخة الأولى مع توثيق عربي وإنجليزي بمنهجية GhaylStack. هذه ليست نسخة إطلاق إنتاجي.
+**Private development build** · Asset custody and maintenance · `/assets`
 
-Baseline: GhaylStack source `8de49efb83121816f5842628946ce6a6096fc94b`, documentation v1.1.0. Execution agents: GPT-6.3 Astra, Medium reasoning.
+## Run locally
+
+Use the prepared checkout with the generated solution and migration. Install .NET SDK 11.0.101, Node.js 26.14.0 and Docker with Linux containers.
+
+- Windows · `.\run-local.cmd`
+- Bash · `bash run-local.sh`
+- Dashboard default · `http://localhost:5174/assets` · Check the assigned port in Aspire.
+
+The workspace is shared across the tenant. Grant these permissions only to people who may see all its records. Use a non-root tenant without impersonation.
+
+`Permissions.Assets.Records.View` · `Permissions.Assets.Records.Manage`
+
+## First check
+
+Issue LT-007, schedule a repair and confirm intake is denied until its holder returns it.
+
+One open service request per asset. History ends at 1,000 movements. A typed holder reference does not verify identity.
+
+## Handbook
+
+[Introduction](docs/en/introduction.md) · [Quick start](docs/en/quickstart.md) · [User guide](docs/en/product.md) · [Architecture](docs/en/architecture.md) · [Development](docs/en/development.md) · [Testing](docs/en/testing.md) · [Deployment](docs/en/deployment.md) · [Known limitations](docs/en/known-limitations.md) · [Roadmap](docs/en/roadmap.md)
+
+Build the local handbook with `npm install --ignore-scripts` then `npm run docs:build`. Open `site/index.html`.
+
+[Competitor research](docs/research/competitors.md) · [Verification status](docs/TEST-EVIDENCE.md) · [GhaylStack 1.1.0](https://github.com/GhaylStack/ghaylstack/tree/8de49efb83121816f5842628946ce6a6096fc94b)
+
+Keep the original LICENSE, NOTICE, third-party notices and font licenses with redistributed source.
