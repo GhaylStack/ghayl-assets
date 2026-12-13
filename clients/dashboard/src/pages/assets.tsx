@@ -93,19 +93,19 @@ function Register() {
             <option value="missing">{t("product.exceptions")}</option>
           </select>
         </label>
-        <form key={unitId} className="flex flex-wrap items-end gap-2 sm:col-span-2" onSubmit={e => {
+        <form key={unitId} className="grid min-w-0 gap-3 sm:col-span-2 sm:grid-cols-2 lg:grid-cols-3" onSubmit={e => {
           e.preventDefault(); setPage(1); setSearch(Object.fromEntries(Array.from(new FormData(e.currentTarget), ([k,v]) => [k, String(v).trim()])));
         }}>
-          <label className="grow">{t("product.search")}<Input dir="ltr" name="search" maxLength={64} /></label>
+          <label className="min-w-0">{t("product.search")}<Input dir="ltr" name="search" maxLength={64} /></label>
           <label>{t("product.category")}<Input name="category" dir="auto" maxLength={160} /></label>
           <label>{t("product.location")}<Input name="location" dir="auto" maxLength={160} /></label>
           <label>{t("product.round")}<Input name="round" dir="ltr" maxLength={36} /></label>
-          <Button type="button" variant="outline" onClick={e => {
+          <div className="flex flex-wrap items-end gap-2 sm:col-span-2"><Button type="button" variant="outline" onClick={e => {
             const form = e.currentTarget.form!;
             (form.elements.namedItem("round") as HTMLInputElement).value = crypto.randomUUID();
             form.requestSubmit();
           }}>{t("product.start")}</Button>
-          <Button type="submit">{t("product.find")}</Button>
+          <Button type="submit">{t("product.find")}</Button></div>
         </form>
       </div>}
       {unitId && !units.error && <>
