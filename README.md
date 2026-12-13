@@ -1,35 +1,120 @@
-# Ghayl Assets
+<p align="center">
+  <a href="http://localhost:21463/?lang=en"><img src="branding/showcase/cover.svg" width="100%" alt="Ghayl Assets — Asset custody and maintenance"></a>
+</p>
 
-[العربية](README.ar.md) · [GitHub](https://github.com/GhaylStack/ghayl-assets) · [Actions](https://github.com/GhaylStack/ghayl-assets/actions)
+<p align="center"><strong>Track a device from handover to repair.</strong><br>
+A custodian can check who holds a device, arrange service and see when it returns to circulation.</p>
 
-A custodian can check who holds a device, arrange service and see when it returns to circulation.
+<p align="center">
+  <a href="http://localhost:21460/login?culture=en-US"><strong>Open the local trial →</strong></a> ·
+  <a href="docs/en/quickstart.md"><strong>Run locally →</strong></a>
+</p>
 
-**Private development build** · Asset custody and maintenance · `/assets`
+<p align="center">
+  <a href="http://localhost:21463/?lang=en">Product site</a> ·
+  <a href="docs/en/product.md">Product tour</a> ·
+  <a href="http://localhost:21463/docs/en/">Local handbook</a> ·
+  <a href="DEVELOPMENT.md">Developer guide</a>
+</p>
 
-## Run locally
+<p align="center">
+  <a href="https://github.com/GhaylStack/ghayl-assets/actions/workflows/ci.yml"><img alt="Product CI" src="https://github.com/GhaylStack/ghayl-assets/actions/workflows/ci.yml/badge.svg?branch=codex%2Fassets-release"></a>
+</p>
+
+<p align="center"><strong>English</strong> · <a href="README.ar.md">العربية</a> · <a href="RELEASE-CHECKLIST.md">Private development build</a></p>
+
+## Explore Ghayl Assets
+
+[![Ghayl Assets · Asset custody and maintenance](site/showcase/en.webp)](site/showcase/en.webp)
+
+<p align="center">
+  <a href="site/showcase/en.webp">English</a> ·
+  <a href="site/showcase/ar.webp">العربية</a> ·
+  <a href="docs/en/architecture.md">Architecture</a>
+</p>
+
+Use **Admin** for tenant settings and **Dashboard** for daily work. Open [`/assets`](http://localhost:21460/assets) after signing in.
+
+### Try it in your browser
+
+The local trial links work while the trial services are running on this computer. Sign in with a test account and use synthetic data only.
+
+Issue LT-007, schedule a repair and confirm intake is denied until its holder returns it.
+
+## What you can do
+
+| Capability | What to try |
+| --- | --- |
+| Register | Identify each device by its code within a unit |
+| Custody | Transfer an asset between active members |
+| Maintenance | Schedule preventive work and record repair notes |
+| Stocktakes | Compare observations with current locations |
+| History | Check who performed a service action and when |
+
+[User guide](docs/en/product.md) · [Current limits](docs/en/known-limitations.md) · [Roadmap](docs/en/roadmap.md)
+
+### From custody to the workshop
+
+One open request per asset. Custody requires the UUID of an active unit member. QR input uses a keyboard reader or pasted ID. Stocktakes compare against current locations. Physical scanners and Windows startup still need acceptance.
+
+![From custody to the workshop · Register · Custody · Service · Return · Workshop](branding/showcase/request.svg)
+
+## Architecture
+
+![Admin, Dashboard and optional Mobile connect to the ASP.NET Core API](branding/showcase/system.svg)
+
+Both web applications use an ASP.NET Core 11 API with tenant isolation and permission checks. PostgreSQL stores application data, Valkey provides caching, and RustFS stores files. Aspire coordinates local development.
+
+[Explore the architecture](docs/en/architecture.md)
+
+## Get started · Ghayl Assets
+
+### 1. Prepare your workspace
 
 Use the prepared checkout with the generated solution and migration. Install .NET SDK 11.0.101, Node.js 26.14.0 and Docker with Linux containers.
+
+Start Docker first. Back up persistent data and keys before upgrading.
+
+### 2. Check and run the source checkout
+
+From the repository root in PowerShell, run the preflight, then start Aspire.
+
+~~~powershell
+.\run-local.cmd -CheckOnly
+if ($LASTEXITCODE) { throw "Preflight" }
+.\run-local.cmd
+~~~
 
 - Windows · `.\run-local.cmd`
 - Bash · `bash run-local.sh`
 - Dashboard default · `http://localhost:5174/assets` · Check the assigned port in Aspire.
 
+### 3. Set up access
+
 Choose an active organization unit in a non-root tenant. Grant View and Manage at both role and unit level to operators. View alone allows reading. Impersonated writes are denied.
 
 `Permissions.Assets.Records.View` · `Permissions.Assets.Records.Manage`
 
-## First check
+## Release quality
 
-Issue LT-007, schedule a repair and confirm intake is denied until its holder returns it.
+[GitHub Actions](https://github.com/GhaylStack/ghayl-assets/actions) · [Acceptance criteria](docs/ACCEPTANCE.md) · [Test evidence](docs/TEST-EVIDENCE.md) · [Release checklist](RELEASE-CHECKLIST.md)
 
-One open request per asset. Custody requires the UUID of an active unit member. QR input uses a keyboard reader or pasted ID. Stocktakes compare against current locations. Physical scanners and Windows startup still need acceptance.
+Before deployment, review the [known limitations](KNOWN-LIMITATIONS.md) and the [HTTPS deployment guide](docs/DEPLOY-HTTPS.md). Validate secrets, backups and recovery on the target system.
 
-## Handbook
+## Documentation and community
 
-[Introduction](docs/en/introduction.md) · [Quick start](docs/en/quickstart.md) · [User guide](docs/en/product.md) · [Architecture](docs/en/architecture.md) · [Development](docs/en/development.md) · [Testing](docs/en/testing.md) · [Deployment](docs/en/deployment.md) · [Known limitations](docs/en/known-limitations.md) · [Roadmap](docs/en/roadmap.md)
+| I want to… | Go to |
+| --- | --- |
+| Start or troubleshoot | [Introduction](docs/en/introduction.md) · [Quick start](docs/en/quickstart.md) · [Windows guide](docs/WINDOWS-LOCAL.md) |
+| Use the app | [User guide](docs/en/product.md) · [Local handbook](http://localhost:21463/docs/en/) |
+| Develop and test | [Development](docs/en/development.md) · [Testing](docs/en/testing.md) |
+| Deploy and recover | [Deployment](docs/en/deployment.md) · [Progress](PROGRESS.md) |
+| Report a problem | [Issues](https://github.com/GhaylStack/ghayl-assets/issues) · [Security](SECURITY.md) |
 
 Build the local handbook with `npm install --ignore-scripts` then `npm run docs:build`. Open `site/index.html`.
 
 [Competitor research](docs/research/competitors.md) · [Verification status](docs/TEST-EVIDENCE.md) · [GhaylStack 1.1.0](https://github.com/GhaylStack/ghaylstack/tree/8de49efb83121816f5842628946ce6a6096fc94b)
+
+[MIT license](LICENSE) · [NOTICE](NOTICE) · [Third-party notices](THIRD-PARTY-NOTICES.md)
 
 Keep the original LICENSE, NOTICE, third-party notices and font licenses with redistributed source.
