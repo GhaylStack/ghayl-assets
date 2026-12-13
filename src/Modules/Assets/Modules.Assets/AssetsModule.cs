@@ -1,4 +1,5 @@
 using Asp.Versioning;
+using GhaylAssets.Modules.Organizations.Contracts;
 using GhaylAssets.Framework.Persistence;
 using GhaylAssets.Framework.Shared.Constants;
 using GhaylAssets.Framework.Shared.Identity.Authorization;
@@ -24,6 +25,7 @@ public sealed class AssetsModule : IModule
     {
         ArgumentNullException.ThrowIfNull(builder);
         PermissionConstants.Register(AssetsPermissions.All);
+        builder.Services.AddSingleton<IOrganizationScopePermissions, AssetScope>();
         builder.Services.AddHeroDbContext<AssetsDbContext>();
         builder.Services.AddScoped<IDbInitializer, AssetsDbInitializer>();
     }
@@ -42,9 +44,16 @@ public sealed class AssetsModule : IModule
             .WithApiVersionSet(versions)
             .RequireAuthorization();
 
+        group.MapGet("/units", Records.UnitsAsync).WithName("ListAssetsUnits")
+            .RequirePermission(AssetsPermissions.View);
         group.MapGet("/records", Records.ListAsync).WithName("ListAssetsRecords")
             .RequirePermission(AssetsPermissions.View);
         group.MapPost("/records", Records.SaveAsync).WithName("SaveAssetsRecord")
             .RequirePermission(AssetsPermissions.Manage);
     }
+}
+
+internal sealed class AssetScope : IOrganizationScopePermissions
+{
+    public IReadOnlyCollection<string> Permissions { get; } = [AssetsPermissions.View, AssetsPermissions.Manage];
 }

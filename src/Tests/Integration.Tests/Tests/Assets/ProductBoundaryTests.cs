@@ -1,3 +1,4 @@
+using static Integration.Tests.Infrastructure.OrganizationScenario;
 using Finbuckle.MultiTenant;
 using Finbuckle.MultiTenant.Abstractions;
 using GhaylAssets.Framework.Shared.Multitenancy;
@@ -33,38 +34,68 @@ public sealed class ProductBoundaryTests(GhaylWebApplicationFactory factory)
         using var second = await ProvisionAsync(root, $"other-{suffix}");
         using var basic = await MemberAsync(first, tenantId);
 
-        using var created = await first.PostAsJsonAsync(Route, NewRecord("Muscat"));
+        var type = await TypeAsync(first);
+        var ownRoute = $"{Route}?unitId={await UnitAsync(first, type)}";
+        var sibling = $"{Route}?unitId={await UnitAsync(first, type)}";
+        var otherRoute = $"{Route}?unitId={await UnitAsync(second, await TypeAsync(second))}";
+        using var created = await first.PostAsJsonAsync(ownRoute, NewRecord("Muscat"));
         created.StatusCode.ShouldBe(HttpStatusCode.OK);
+        using var cross = await second.GetAsync(ownRoute);
+        cross.StatusCode.ShouldBe(HttpStatusCode.Forbidden);
+        using var duplicate = await first.PostAsJsonAsync(ownRoute,
+            new { code = " p1 ", version = 0, action = "register", text = "Duplicate", location = "Store" });
+        duplicate.StatusCode.ShouldBe(HttpStatusCode.Conflict);
+        using var separate = await first.PostAsJsonAsync(sibling, NewRecord("Sibling"));
+        separate.StatusCode.ShouldBe(HttpStatusCode.OK);
+        (await first.GetStringAsync(ownRoute)).ShouldNotContain("Sibling");
         await AssertDeniedAsync(basic, HttpStatusCode.Forbidden);
-        using var foreign = JsonDocument.Parse(await second.GetStringAsync(Route));
+        using var foreign = JsonDocument.Parse(await second.GetStringAsync(otherRoute));
         foreign.RootElement.GetProperty("items").GetArrayLength().ShouldBe(0);
 
-        using var foreignWrite = await second.PostAsJsonAsync(Route, new { code = "P1", version = 1, action = "issue", text = "Foreign" });
+        using var foreignWrite = await second.PostAsJsonAsync(otherRoute, new { code = "P1", version = 1, action = "issue", text = "Foreign" });
         foreignWrite.StatusCode.ShouldBe(HttpStatusCode.Conflict);
-        using var sameCode = await second.PostAsJsonAsync(Route, NewRecord("Dhofar"));
+        using var sameCode = await second.PostAsJsonAsync(otherRoute, NewRecord("Dhofar"));
         sameCode.StatusCode.ShouldBe(HttpStatusCode.OK);
 
         using var reloaded = await _auth.CreateAuthenticatedClientAsync(
             $"{tenantId}-admin@tenant.com", TestConstants.DefaultPassword, tenantId);
-        var own = await reloaded.GetStringAsync(Route);
+        var own = await reloaded.GetStringAsync(ownRoute);
         own.ShouldContain("Muscat");
         own.ShouldNotContain("Dhofar");
-        var other = await second.GetStringAsync(Route);
+        var other = await second.GetStringAsync(otherRoute);
         other.ShouldContain("Dhofar");
         other.ShouldNotContain("Muscat");
-        var left = first.PostAsJsonAsync(Route, new { code = "P1", version = 1, action = "issue", text = "Worker-A" });
-        var right = reloaded.PostAsJsonAsync(Route, new { code = "P1", version = 1, action = "issue", text = "Worker-B" });
+        var left = first.PostAsJsonAsync(ownRoute, new { code = "P1", version = 1, action = "issue", text = "Worker-A" });
+        var right = reloaded.PostAsJsonAsync(ownRoute, new { code = "P1", version = 1, action = "issue", text = "Worker-B" });
         var responses = await Task.WhenAll(left, right);
         using var responseA = responses[0];
         using var responseB = responses[1];
         responses.Count(x => x.StatusCode == HttpStatusCode.OK).ShouldBe(1);
         responses.Count(x => x.StatusCode == HttpStatusCode.Conflict).ShouldBe(1);
-        using var state = JsonDocument.Parse(await first.GetStringAsync(Route));
+        using var state = JsonDocument.Parse(await first.GetStringAsync(ownRoute));
         var asset = state.RootElement.GetProperty("items")[0];
         asset.GetProperty("version").GetInt32().ShouldBe(2);
         asset.GetProperty("data").GetProperty("holder").GetString()
             .ShouldBe(responseA.IsSuccessStatusCode ? "Worker-A" : "Worker-B");
         asset.GetProperty("data").GetProperty("history").GetArrayLength().ShouldBe(2);
+        async Task SaveAsync(int version, string action, string? text = null, string? due = null,
+            HttpStatusCode expected = HttpStatusCode.OK)
+        {
+            using var result = await first.PostAsJsonAsync(ownRoute, new { code = "P1", version, action, text, due });
+            result.StatusCode.ShouldBe(expected);
+        }
+        await SaveAsync(2, "transfer", "Worker-C");
+        await SaveAsync(3, "corrective", "Screen", "2020-01-01");
+        (await first.GetStringAsync(ownRoute + "&filter=due")).ShouldContain("Worker-C");
+        await SaveAsync(4, "intake", expected: HttpStatusCode.UnprocessableEntity);
+        await SaveAsync(4, "checkin");
+        await SaveAsync(5, "intake");
+        await SaveAsync(6, "finish", "Repaired");
+        await SaveAsync(6, "finish", "Repaired", expected: HttpStatusCode.Conflict);
+        (await first.GetStringAsync(ownRoute + "&filter=due")).ShouldNotContain("P1");
+        var id = asset.GetProperty("id").GetGuid();
+        (await first.GetStringAsync(ownRoute + "&search=" + id)).ShouldContain("Repaired");
+        (await first.GetStringAsync(sibling + "&search=" + id)).ShouldNotContain("Repaired");
     }
 
     private static object NewRecord(string label) => new

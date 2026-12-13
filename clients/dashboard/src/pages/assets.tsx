@@ -5,12 +5,24 @@ import { useAuth } from "@/auth/use-auth";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { ApiRequestError } from "@/lib/api-client";
-import { getRecords, saveRecord, type Change } from "@/api/assets";
+import QRCode from "qrcode";
+import { getUnits, getRecords, saveRecord, type Change } from "@/api/assets";
 
 const panel = "grid min-w-0 gap-3 rounded-xl border border-[var(--color-border)] bg-[var(--color-card)] p-4";
 const subtle = "text-sm text-[var(--color-muted-foreground)]";
 
+function Label({ id }: { id: string }) {
+  const { t } = useTranslation("common");
+  const image = useQuery({ queryKey: ["asset-label", id], queryFn: () => QRCode.toDataURL(id, { width: 320 }), gcTime: 0 });
+  return image.data ? <a className="underline" href={image.data} download={id + ".png"}>{t("product.label")}</a> : null;
+}
+
 export function AssetsPage() {
+  const { user, impersonation } = useAuth();
+  return <Register key={[user?.tenant, user?.id, impersonation?.actorUserId].join(":")} />;
+}
+
+function Register() {
   const { t, i18n } = useTranslation("common");
   const { user, permissionsHydrated, impersonation } = useAuth();
   const [page, setPage] = useState(1);
@@ -18,12 +30,18 @@ export function AssetsPage() {
   const canView = !!user?.permissions.includes("Permissions.Assets.Records.View");
   const canEdit = !impersonation && !!user?.permissions.includes("Permissions.Assets.Records.Manage");
   const scope = ["assets", user?.tenant, user?.id] as const;
+  const [selected, select] = useState("");
+  const [filter, setFilter] = useState("");
+  const [search, setSearch] = useState("");
+  const units = useQuery({ queryKey: [...scope, "units"], queryFn: getUnits,
+    enabled: canView && permissionsHydrated, retry: false, gcTime: 0 });
+  const unitId = (selected ? units.data?.find(u => u.id === selected) : units.data?.[0])?.id ?? "";
   const list = useQuery({
-    queryKey: [...scope, page], queryFn: () => getRecords(page),
-    enabled: canView && permissionsHydrated, retry: false, gcTime: 0,
+    queryKey: [...scope, unitId, page, filter, search], queryFn: () => getRecords(unitId, page, filter, search),
+    enabled: canView && permissionsHydrated && !!unitId, retry: false, gcTime: 0,
   });
   const mutation = useMutation({
-    mutationFn: saveRecord,
+    mutationFn: (change: Change) => saveRecord(unitId, change),
     onSuccess: () => client.invalidateQueries({ queryKey: scope }),
     retry: false, gcTime: 0,
   });
@@ -33,13 +51,13 @@ export function AssetsPage() {
     const form = event.currentTarget;
     const fields = Object.fromEntries(Array.from(new FormData(form), ([key, value]) => [key, String(value)] as const));
     mutation.mutate({
-      ...fields, code: code ?? String(fields.code), version, action,
+      ...fields, intervalDays: fields.intervalDays ? Number(fields.intervalDays) : undefined, code: code ?? String(fields.code), version, action,
     }, { onSuccess: () => form.reset() });
   }
 
   if (!permissionsHydrated) return <p role="status">{t("product.loading")}</p>;
   if (!canView) return <p role="alert">{t("product.denied")}</p>;
-  const error = list.error ?? mutation.error;
+  const error = units.error ?? list.error ?? mutation.error;
   const status = error instanceof ApiRequestError ? error.status : 0;
   const date = new Intl.DateTimeFormat(i18n.language, { dateStyle: "medium", timeZone: "Asia/Muscat" });
   const busy = mutation.isPending;
@@ -51,31 +69,64 @@ export function AssetsPage() {
           <h1 className="font-display text-2xl font-bold">{t("product.title")}</h1>
           <p className={subtle}>{t("product.summary")}</p>
         </div>
-        <Button variant="outline" onClick={() => { mutation.reset(); void list.refetch(); }}>{t("product.retry")}</Button>
+        <Button variant="outline" onClick={() => { mutation.reset(); void client.invalidateQueries({ queryKey: scope }); }}>{t("product.retry")}</Button>
       </header>
       {error && <p role="alert" className="text-[var(--color-destructive)]">
         {status === 403 || status === 401 ? t("product.denied") : status === 409 ? t("product.conflict")
           : status === 400 || status === 422 ? t("product.invalid") : t("product.failure")}
       </p>}
       {mutation.isSuccess && <p role="status">{t("product.saved")}</p>}
-      {canEdit && !list.isError && <form className={panel} onSubmit={e => submit(e, "register")}>
+      {units.isPending && <p role="status">{t("product.loading")}</p>}
+      {units.data?.length === 0 && <p role="status">{t("product.noUnit")}</p>}
+      {!!units.data?.length && <div className={panel + " sm:grid-cols-2"}>
+        <label>{t("product.unit")}
+          <select className="block w-full rounded-md border bg-[var(--color-card)] p-2" value={unitId} disabled={busy}
+            onChange={e => { select(e.target.value); setPage(1); setSearch(""); mutation.reset(); }}>
+            {units.data.map(u => <option key={u.id} value={u.id}>{i18n.dir() === "rtl" && u.arabicName || u.name}</option>)}
+          </select>
+        </label>
+        <label>{t("product.filter")}
+          <select className="block w-full rounded-md border bg-[var(--color-card)] p-2" value={filter}
+            onChange={e => { setFilter(e.target.value); setPage(1); }}>
+            <option value="">{t("product.all")}</option>
+            <option value="due">{t("product.reminders")}</option>
+            <option value="missing">{t("product.exceptions")}</option>
+          </select>
+        </label>
+        <form key={unitId} className="flex flex-wrap items-end gap-2 sm:col-span-2" onSubmit={e => {
+          e.preventDefault(); setPage(1); setSearch(String(new FormData(e.currentTarget).get("search")).trim());
+        }}>
+          <label className="grow">{t("product.search")}<Input dir="ltr" name="search" maxLength={64} /></label>
+          <Button>{t("product.find")}</Button>
+        </form>
+      </div>}
+      {unitId && !units.error && <>
+      {canEdit && !list.isError && <form key={unitId} className={panel} onSubmit={e => submit(e, "register")}>
         <p className={subtle}>{t("product.format")}</p>
         <div className="grid gap-3 sm:grid-cols-2">
           <label>{t("product.code")}<Input name="code" required maxLength={64} dir="ltr" /></label>
           <label>{t("product.name")}<Input dir="auto" name="text" required maxLength={160} /></label>
+          <label>{t("product.category")}<Input dir="auto" name="category" required maxLength={160} /></label>
           <label>{t("product.location")}<Input dir="auto" name="location" required maxLength={160} /></label>
         </div>
         <Button className="justify-self-start" disabled={busy} type="submit">{t("product.register")}</Button>
       </form>}
       {list.isPending && <p role="status">{t("product.loading")}</p>}
       {!list.isError && list.data?.items.length === 0 && <p>{t("product.empty")}</p>}
-      {!list.isError && list.data?.items.map(({ code, version, data }) => (
-        <article className={panel + " wrap-anywhere"} key={code + ":" + version}>
+      {!list.isError && list.data?.items.map(({ id, code, version, data }) => (
+        <article className={panel + " wrap-anywhere"} key={unitId + code + ":" + version}>
           <h2 className="font-mono text-lg font-semibold"><bdi dir="ltr">{code}</bdi></h2>
-          <p><bdi>{data.name}</bdi> · <bdi>{data.location}</bdi></p>
+          <Label id={id} />
+          <p><bdi>{data.category}</bdi> · <bdi>{data.name}</bdi> · <bdi>{data.location}</bdi></p>
           <strong>{t(`product.${data.status}` as const)}</strong>
           {data.holder && <p>{t("product.holder")} · <bdi>{data.holder}</bdi></p>}
+          {data.exception && <p role="status">{t("product.exceptions")} · <bdi>{data.exception}</bdi></p>}
+          {data.nextService && <p>{t("product.nextService")} · <bdi>{data.nextService}</bdi>
+            {" · "}{t("product.interval")} {data.intervalDays}
+            {data.nextService <= list.data!.today && <strong> · {t(data.nextService === list.data!.today ? "product.today" : "product.late")}</strong>}
+          </p>}
           {data.due && <p className={subtle}>{t("product.due")} · <bdi>{data.due}</bdi>
+            {data.due === list.data?.today && <strong> · {t("product.today")}</strong>}
             {data.due < (list.data?.today ?? "") &&  <strong className="text-[var(--color-destructive)]"> · {t("product.late")}</strong>}
           </p>}
           <details>
@@ -84,28 +135,44 @@ export function AssetsPage() {
               {data.history.map((item, index) => (
                 <li key={index} className={subtle}>
                   <span>{t(`product.${item.action}` as const)} · </span>
-                  <bdi>{item.note}</bdi> · {date.format(new Date(item.at))} · <bdi dir="ltr">{item.actor}</bdi>
+                  <bdi>{item.note}</bdi> · <bdi>{item.location}</bdi> · <bdi>{item.category}</bdi>
+                  {item.due && <> · <bdi>{item.due}</bdi></>}
+                  {item.intervalDays && <> · {t("product.interval")} {item.intervalDays}</>} · {date.format(new Date(item.at))} · <bdi dir="ltr">{item.actor}</bdi>
                 </li>
               ))}
             </ol>
           </details>
-          {canEdit && ([
-            ...(!data.holder && data.status === "ready" ? ["issue" as const] : []),
+          {canEdit && data.status !== "retired" && <details>
+            <summary className="cursor-pointer font-semibold">{t("product.actions")}</summary>
+            <div className="grid gap-4 pt-3 sm:grid-cols-2">
+            {([
+            "classify", "plan", data.exception ? "found" : "missing",
+            ...(data.intervalDays ? ["cancelPlan" as const] : []),
+            ...(data.status !== "workshop" ? ["move" as const] : []),
+            ...(data.holder && !data.exception && data.status === "ready" ? ["transfer" as const] : []),
+            ...(!data.exception && !data.holder && data.status === "ready" ? ["retire" as const] : []),
+            ...(!data.exception && !data.holder && data.status === "ready" ? ["issue" as const] : []),
             ...(data.holder ? ["checkin" as const] : []),
             ...(data.status === "ready" ? ["preventive" as const, "corrective" as const] : []),
-            ...(data.status === "scheduled" && !data.holder ? ["intake" as const] : []),
-            ...(data.status === "workshop" ? ["finish" as const] : []),
-          ]).map(action => (
+            ...(!data.exception && data.status === "scheduled" && !data.holder ? ["intake" as const] : []),
+            ...(!data.exception && data.status === "workshop" ? ["finish" as const] : []),
+          ] as const).map(action => (
             <form key={action} className="flex flex-wrap items-end gap-2" onSubmit={e => submit(e, action, code, version)}>
-              {action !== "intake" && action !== "checkin" && <label>
-                {action === "issue" ? t("product.holder") : t("product.notes")}
+              {action === "plan" && <label>{t("product.interval")}<Input name="intervalDays" type="number" min={1} max={3650} required /></label>}
+              {action === "move" && <label>{t("product.location")}<Input name="location" dir="auto" maxLength={160} required /></label>}
+              {action === "classify" && <label>{t("product.category")}<Input name="category" dir="auto" maxLength={160} required /></label>}
+              {["issue", "transfer", "preventive", "corrective", "finish", "missing", "found", "retire"].includes(action) && <label>
+                {action === "issue" ? t("product.holder") : action === "transfer" ? t("product.newHolder")
+                  : ["missing", "found", "retire"].includes(action) ? t("product.reason") : t("product.notes")}
                 <Input dir="auto" name="text" maxLength={160} required />
               </label>}
-              {(action === "preventive" || action === "corrective") &&
+              {(action === "plan" || action === "preventive" || action === "corrective") &&
                 <label>{t("product.due")}<Input name="due" type="date" required /></label>}
               <Button disabled={busy} type="submit">{t(`product.${action}` as const)}</Button>
             </form>
           ))}
+            </div>
+          </details>}
         </article>
       ))}
       {(page > 1 || list.data?.more) && <div className="flex flex-wrap items-center justify-between gap-3">
@@ -113,6 +180,7 @@ export function AssetsPage() {
         <span>{t("product.page")} {page}</span>
         <Button variant="outline" disabled={busy || !list.data?.more} onClick={() => setPage(page + 1)}>{t("product.next")}</Button>
       </div>}
+      </>}
     </section>
   );
 }

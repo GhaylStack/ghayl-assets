@@ -8,6 +8,7 @@ for (const manage of [false, true]) {
     await page.setViewportSize({ width: 390, height: 844 });
     await seedAuthedSession(page, TEST_USER);
     await installShellMocks(page);
+    await mockJsonResponse(page, "**/api/v1/assets/units", [{ id: "one", name: "Muscat" }]);
     const grants = ["Permissions.Assets.Records.View"];
     if (manage) grants.push("Permissions.Assets.Records.Manage");
     await mockJsonResponse(page, "**/api/v1/identity/permissions**", grants);
@@ -19,4 +20,45 @@ for (const manage of [false, true]) {
     await expect(page.locator('input[name="code"]')).toHaveCount(manage ? 1 : 0);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   });
+}
+
+for (const culture of ["ar-OM", "en-US"]) {
+  for (const theme of ["dark", "light"]) {
+    test(`asset transfer and reminders · ${culture} · ${theme}`, async ({ page }) => {
+      const ar = culture === "ar-OM";
+      await page.setViewportSize({ width: theme === "dark" ? 360 : 1280, height: 900 });
+      await seedAuthedSession(page, TEST_USER);
+      await page.addInitScript(mode => localStorage.setItem("GhaylAssets.theme", mode), theme);
+      await installShellMocks(page);
+      await mockJsonResponse(page, "**/api/v1/identity/permissions**",
+        ["Permissions.Assets.Records.View", "Permissions.Assets.Records.Manage"]);
+      await mockJsonResponse(page, "**/api/v1/assets/units", [{ id: "one", name: "Muscat", arabicName: "مسقط" }]);
+      let holder = "A";
+      await page.route("**/api/v1/assets/records**", async route => {
+        const request = route.request();
+        expect(new URL(request.url()).searchParams.get("unitId")).toBe("one");
+        if (request.method() === "POST") {
+          expect(request.postDataJSON()).toEqual({ action: "transfer", code: "LT-007", version: 2, text: "B" });
+          holder = "B";
+          return route.fulfill({ json: { code: "LT-007", version: 3 } });
+        }
+        await route.fulfill({ json: { today: "2026-06-10", more: false, items: [{
+          id: "b1a28fcc-0179-4c38-bf41-85879aabeffd", code: "LT-007", version: holder === "A" ? 2 : 3,
+          data: { name: "Laptop", location: "مسقط", category: "IT", holder, status: "ready",
+            nextService: "2026-06-10", intervalDays: 30, history: [] },
+        }] } });
+      });
+      await page.goto("/assets?culture=" + culture);
+      const article = page.locator("article").filter({ hasText: "LT-007" });
+      await expect(article).toContainText(ar ? "مستحق اليوم" : "Due today");
+      await expect(page.locator("html")).toHaveAttribute("dir", ar ? "rtl" : "ltr");
+      expect(await page.evaluate(() => document.documentElement.classList.contains("dark"))).toBe(theme === "dark");
+      await expect(article.locator("a[download]")).toHaveAttribute("href", /^data:image\/png/);
+      await article.locator("summary").last().press("Enter");
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+      await article.getByLabel(ar ? "مرجع المستلم الجديد" : "New custodian reference").fill("B");
+      await article.getByRole("button", { name: ar ? "نقل العهدة" : "Transfer custody" }).click();
+      await expect(article.getByText("B", { exact: true })).toBeVisible();
+    });
+  }
 }

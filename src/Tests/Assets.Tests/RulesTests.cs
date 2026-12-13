@@ -47,4 +47,42 @@ public sealed class RulesTests
         Assert.Equal("ready", ready.Status);
         Assert.Equal(6, ready.History.Count);
     }
+
+    [Fact]
+    public void TransferAndInventoryAreAuditedAndRetirementIsFinal()
+    {
+        var start = Rules.Apply(null, new("LT", 0, "register", "Laptop", "Office", Category: "IT"), Actor, Now)!;
+        var moved = Rules.Apply(start, new("LT", 1, "move", Location: "Store"), Actor, Now)!;
+        Assert.Equal("Office", moved.History[0].Location);
+        Assert.Equal("Store", moved.Location);
+        var held = Rules.Apply(moved, new("LT", 2, "issue", "Ali"), Actor, Now)!;
+        Assert.Null(Rules.Apply(held, new("LT", 3, "transfer", " ali "), Actor, Now));
+        var sent = Rules.Apply(held, new("LT", 3, "transfer", "Sara"), Actor, Now)!;
+        Assert.Equal("Sara", sent.Holder);
+        Assert.Equal("Ali", sent.History[^2].Note);
+        var retire = new Change("LT", 4, "retire", "End of life");
+        Assert.Null(Rules.Apply(sent, retire, Actor, Now));
+        var returned = Rules.Apply(sent, new("LT", 4, "checkin"), Actor, Now)!;
+        var missing = Rules.Apply(returned, new("LT", 5, "missing", "Shelf empty"), Actor, Now)!;
+        Assert.Null(Rules.Apply(missing, new("LT", 6, "issue", "Ali"), Actor, Now));
+        var found = Rules.Apply(missing, new("LT", 6, "found", "Located"), Actor, Now)!;
+        var retired = Rules.Apply(found, retire, Actor, Now)!;
+        Assert.Equal("retired", retired.Status);
+        Assert.Null(Rules.Apply(retired, new("LT", 8, "issue", "Ali"), Actor, Now));
+        Assert.All(retired.History, movement => Assert.Equal(Actor, movement.Actor));
+    }
+
+    [Fact]
+    public void PreventiveRecurrenceUsesLocalCompletionDate()
+    {
+        var start = Rules.Apply(null, new("LT", 0, "register", "Laptop", "Office"), Actor, Now)!;
+        var plan = new Change("LT", 1, "plan", Due: Today, IntervalDays: 30);
+        Assert.Null(Rules.Apply(start, plan with { IntervalDays = 0 }, Actor, Now));
+        var planned = Rules.Apply(start, plan, Actor, Now)!;
+        var scheduled = Rules.Apply(planned, new("LT", 2, "preventive", "Inspect", Due: Today), Actor, Now)!;
+        var shop = Rules.Apply(scheduled, new("LT", 3, "intake"), Actor, Now)!;
+        var done = Rules.Apply(shop, new("LT", 4, "finish", "Done"), Actor, Now.AddDays(1))!;
+        Assert.Equal(Today.AddDays(31), done.NextService);
+        Assert.Null(Rules.Apply(done, new("LT", 5, "cancelPlan"), Actor, Now.AddDays(1))!.NextService);
+    }
 }
