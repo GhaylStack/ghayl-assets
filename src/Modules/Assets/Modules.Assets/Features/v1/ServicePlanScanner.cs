@@ -1,3 +1,5 @@
+using GhaylAssets.Framework.Core.Exceptions;
+using GhaylAssets.Modules.Identity.Contracts.Services;
 using GhaylAssets.Framework.Eventing.Abstractions;
 using GhaylAssets.Modules.Assets.Contracts.Authorization;
 using GhaylAssets.Modules.Assets.Contracts.v1;
@@ -7,7 +9,8 @@ using Microsoft.EntityFrameworkCore;
 
 namespace GhaylAssets.Modules.Assets.Features.v1;
 
-public sealed class ServicePlanScanner(AssetsDbContext db, TimeProvider clock, IOrganizationDuty duty, IOutboxWriter outbox)
+public sealed class ServicePlanScanner(AssetsDbContext db, TimeProvider clock, IOrganizationDuty duty, IOutboxWriter outbox,
+    IUserProfileService profiles)
 {
     public async Task<int> ScanAsync(CancellationToken ct = default)
     {
@@ -22,7 +25,8 @@ public sealed class ServicePlanScanner(AssetsDbContext db, TimeProvider clock, I
         foreach (var row in rows)
         {
             if (row.Planner is not Guid planner || row.PlanDue is null) continue;
-            if (!await duty.IsEligibleAsync(tenant, planner, row.UnitId, AssetsPermissions.View, ct).ConfigureAwait(false) ||
+            if (!await ActiveAsync(planner, ct).ConfigureAwait(false) ||
+                !await duty.IsEligibleAsync(tenant, planner, row.UnitId, AssetsPermissions.View, ct).ConfigureAwait(false) ||
                 !await duty.IsEligibleAsync(tenant, planner, row.UnitId, AssetsPermissions.Manage, ct).ConfigureAwait(false))
             {
                 // Keep the reminder visible and give other plans a turn.
@@ -43,5 +47,17 @@ public sealed class ServicePlanScanner(AssetsDbContext db, TimeProvider clock, I
         await db.SaveChangesAsync(ct).ConfigureAwait(false);
         await tx.CommitAsync(ct).ConfigureAwait(false);
         return scheduled;
+    }
+
+    private async Task<bool> ActiveAsync(Guid userId, CancellationToken ct)
+    {
+        try
+        {
+            return (await profiles.GetAsync(userId.ToString(), ct).ConfigureAwait(false)).IsActive;
+        }
+        catch (NotFoundException)
+        {
+            return false;
+        }
     }
 }

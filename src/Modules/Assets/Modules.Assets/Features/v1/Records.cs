@@ -102,11 +102,20 @@ internal static class Records
         var code = Rules.Normalize(request.Code);
         if (code is null || request.Version < 0) return Results.BadRequest();
 
-        var row = await db.Entries.SingleOrDefaultAsync(x => x.TenantId == tenant && x.UnitId == unitId && x.Code == code, ct)
-            .ConfigureAwait(false);
+        // The scan only inserts an observation, so the EF concurrency token alone cannot
+        // protect it. Read the current version under the same row lock as every transition.
+        var locked = db.Entries.FromSql($"""
+            SELECT * FROM assets."Records"
+            WHERE "TenantId" = {tenant} AND "UnitId" = {unitId} AND "Code" = {code}
+            FOR UPDATE
+            """);
+        var row = await (request.Action == "scan" ? locked.AsNoTracking() : locked)
+            .SingleOrDefaultAsync(ct).ConfigureAwait(false);
         if ((row?.Version ?? 0) != request.Version) return Results.Conflict();
-        if (request.Action == "scan" && row is not null && !row.Retired && round is Guid batch && batch != Guid.Empty)
+        if (request.Action == "scan")
         {
+            if (row is null || row.Retired) return Results.UnprocessableEntity();
+            if (round is not Guid batch || batch == Guid.Empty) return Results.BadRequest();
             var result = await ScanAsync(db, row, request.Location, batch, actor, ct).ConfigureAwait(false);
             if (result is IStatusCodeHttpResult { StatusCode: StatusCodes.Status200OK }) await tx.CommitAsync(ct).ConfigureAwait(false);
             return result;

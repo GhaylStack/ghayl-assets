@@ -1,3 +1,6 @@
+using GhaylAssets.Modules.Assets.Contracts.Authorization;
+using GhaylAssets.Modules.Assets.Data;
+using GhaylAssets.Modules.Organizations.Contracts;
 using System.IdentityModel.Tokens.Jwt;
 using GhaylAssets.Framework.Eventing.Abstractions;
 using GhaylAssets.Framework.Eventing.Outbox;
@@ -168,6 +171,134 @@ public sealed class ProductBoundaryTests(GhaylWebApplicationFactory factory)
         var asset = result.RootElement.GetProperty("items")[0];
         asset.GetProperty("version").GetInt32().ShouldBe(3);
         asset.GetProperty("data").GetProperty("serviceType").GetString().ShouldBe("preventive");
+    }
+
+    [Fact]
+    public async Task DisabledPlannerWithLiveGrantsCannotScheduleOrReceiveReminders()
+    {
+        using var root = await _auth.CreateRootAdminClientAsync();
+        string tenantId = $"idle-{Guid.NewGuid():N}"[..13];
+        using var admin = await ProvisionAsync(root, tenantId);
+        var planner = Guid.Parse(new JwtSecurityTokenHandler().ReadJwtToken(
+            admin.DefaultRequestHeaders.Authorization!.Parameter!).Subject);
+        var unit = await UnitAsync(admin, await TypeAsync(admin));
+        await PostIdAsync(admin, $"units/{unit}/memberships", new { id = unit, userId = planner,
+            validFromUtc = DateTimeOffset.UtcNow.AddDays(-1), isPrimary = false });
+        var route = $"{Route}?unitId={unit}";
+        using var created = await admin.PostAsJsonAsync(route, NewRecord("Printer"));
+        created.EnsureSuccessStatusCode();
+        using var plan = await admin.PostAsJsonAsync(route,
+            new { code = "P1", version = 1, action = "plan", intervalDays = 30, due = "2026-06-10" });
+        plan.EnsureSuccessStatusCode();
+
+        using var scope = factory.Services.CreateScope();
+        var services = scope.ServiceProvider;
+        var tenant = await services.GetRequiredService<IMultiTenantStore<AppTenantInfo>>().GetAsync(tenantId);
+        services.GetRequiredService<IMultiTenantContextSetter>().MultiTenantContext = new MultiTenantContext<AppTenantInfo>(tenant);
+        var users = services.GetRequiredService<UserManager<GhaylUser>>();
+        var account = (await users.FindByIdAsync(planner.ToString()))!;
+        account.IsActive = false;
+        (await users.UpdateAsync(account)).Succeeded.ShouldBeTrue();
+        var duty = services.GetRequiredService<IOrganizationDuty>();
+        (await duty.IsEligibleAsync(tenantId, planner, unit, AssetsPermissions.View)).ShouldBeTrue();
+        (await duty.IsEligibleAsync(tenantId, planner, unit, AssetsPermissions.Manage)).ShouldBeTrue();
+        (await services.GetRequiredService<ServicePlanScanner>().ScanAsync()).ShouldBe(0);
+        (await services.GetRequiredService<EventingDbContext>().Set<OutboxMessage>()
+            .AnyAsync(x => x.TenantId == tenantId && x.Type.Contains(nameof(ServiceDue)))).ShouldBeFalse();
+
+        // Simulate a delayed event created before deactivation.
+        var delayed = new ServiceDue(Guid.NewGuid(), DateTime.UtcNow, tenantId, Guid.NewGuid().ToString(),
+            "Assets", unit, planner, new DateOnly(2026, 6, 10));
+        await factory.Services.GetRequiredService<IEventBus>().PublishAsync(delayed);
+        (await services.GetRequiredService<NotificationsDbContext>().Notifications
+            .AnyAsync(x => x.Id == delayed.Id)).ShouldBeFalse();
+        account.IsActive = true;
+        (await users.UpdateAsync(account)).Succeeded.ShouldBeTrue();
+        using var state = JsonDocument.Parse(await admin.GetStringAsync(route));
+        var asset = state.RootElement.GetProperty("items")[0];
+        asset.GetProperty("version").GetInt32().ShouldBe(2);
+        asset.GetProperty("data").GetProperty("status").GetString().ShouldBe("ready");
+    }
+
+    [Theory]
+    [InlineData("retire")]
+    [InlineData("transfer")]
+    public async Task WaitingScanRechecksVersionAfterConcurrentChange(string action)
+    {
+        using var root = await _auth.CreateRootAdminClientAsync();
+        string tenantId = $"scan-{Guid.NewGuid():N}"[..13];
+        using var admin = await ProvisionAsync(root, tenantId);
+        var unit = await UnitAsync(admin, await TypeAsync(admin));
+        var route = $"{Route}?unitId={unit}";
+        using var created = await admin.PostAsJsonAsync(route, NewRecord("Device"));
+        created.EnsureSuccessStatusCode();
+        var version = 1;
+        var detail = "Retire device";
+        if (action == "transfer")
+        {
+            var (from, first) = await MemberAsync(admin, tenantId, unit);
+            using var firstClient = first;
+            var (to, second) = await MemberAsync(admin, tenantId, unit);
+            using var secondClient = second;
+            using var issued = await IssueAsync(admin, route, from);
+            issued.EnsureSuccessStatusCode();
+            version++;
+            detail = to;
+        }
+
+        using var scope = factory.Services.CreateScope();
+        var services = scope.ServiceProvider;
+        var tenant = await services.GetRequiredService<IMultiTenantStore<AppTenantInfo>>().GetAsync(tenantId);
+        services.GetRequiredService<IMultiTenantContextSetter>().MultiTenantContext = new MultiTenantContext<AppTenantInfo>(tenant);
+        var db = services.GetRequiredService<AssetsDbContext>();
+        var round = Guid.NewGuid();
+        await using var blocker = await db.Database.BeginTransactionAsync();
+        await db.Database.ExecuteSqlAsync($"""
+            SELECT 1 FROM assets."Records" WHERE "TenantId"={tenantId} AND "UnitId"={unit} AND "Code"='P1' FOR UPDATE
+            """);
+        await VerifyQueuedScanAsync(admin, db, route, round, version, action, detail);
+        (await db.Database.SqlQuery<int>($"""
+            SELECT COUNT(*)::int AS "Value" FROM assets."Observations"
+            WHERE "TenantId"={tenantId} AND "UnitId"={unit} AND "RoundId"={round}
+            """).SingleAsync()).ShouldBe(0);
+    }
+
+    private static async Task VerifyQueuedScanAsync(HttpClient client, AssetsDbContext db, string route,
+        Guid round, int version, string action, string detail)
+    {
+        var change = client.PostAsJsonAsync(route, new { code = "P1", version, action, text = detail });
+        Task<HttpResponseMessage>? scan = null;
+        try
+        {
+            await WaitForBlockedWritersAsync(db, 1);
+            scan = client.PostAsJsonAsync(route + "&round=" + round,
+                new { code = "P1", version, action = "scan", location = "Store" });
+            await WaitForBlockedWritersAsync(db, 2);
+        }
+        finally
+        {
+            await db.Database.CurrentTransaction!.CommitAsync();
+            using var changed = await change;
+            using var scanned = scan is null ? null : await scan;
+            changed.StatusCode.ShouldBe(HttpStatusCode.OK);
+            scanned?.StatusCode.ShouldBe(HttpStatusCode.Conflict);
+        }
+    }
+
+    private static async Task WaitForBlockedWritersAsync(AssetsDbContext db, int expected)
+    {
+        using var limit = new CancellationTokenSource(TimeSpan.FromSeconds(12));
+        while (true)
+        {
+            await db.Database.ExecuteSqlRawAsync("SELECT pg_stat_clear_snapshot()", limit.Token);
+            int blocked = await db.Database.SqlQueryRaw<int>("""
+                SELECT COUNT(*)::int AS "Value" FROM pg_stat_activity
+                WHERE datname = current_database() AND wait_event_type = 'Lock'
+                  AND query LIKE '%assets."Records"%' AND query LIKE '%FOR UPDATE%'
+                """).SingleAsync(limit.Token);
+            if (blocked >= expected) return;
+            await Task.Delay(25, limit.Token);
+        }
     }
 
     private static Task<HttpResponseMessage> IssueAsync(HttpClient client, string route, string worker) =>
