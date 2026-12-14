@@ -2,18 +2,19 @@
   <a href="https://ghaylstack.github.io/ghayl-assets/index.en.html"><img src="branding/showcase/cover.svg" width="100%" alt="Ghayl Assets — Asset custody and maintenance"></a>
 </p>
 
-<p align="center"><strong>Track a device from handover to repair.</strong><br>
-A custodian can check who holds a device, arrange service and see when it returns to circulation.</p>
+<p align="center"><strong>Know who has each asset and where it is.</strong><br>
+Follow a tagged asset through handovers, location changes and service. Find the latest custodian without reconciling branch spreadsheets during stocktake.</p>
 
 <p align="center">
-  <a href="https://ghaylstack.github.io/ghayl-assets/index.en.html#example"><strong>Try the interactive demo →</strong></a> ·
-  <a href="https://github.com/GhaylStack/ghayl-assets/archive/refs/heads/preview.zip"><strong>Download source ZIP</strong></a> ·
-  <a href="https://ghaylstack.github.io/ghayl-assets/docs/en/quickstart/"><strong>Run locally →</strong></a>
+  <a href="https://ghaylstack.github.io/ghayl-assets/index.en.html#case"><strong>Try the scenario →</strong></a> ·
+  <a href="https://github.com/GhaylStack/ghayl-assets/releases/download/source-2026.12/ghayl-assets-2026.12-source.zip"><strong>Download source ZIP</strong></a> ·
+  <a href="https://ghaylstack.github.io/ghayl-assets/index.en.html#start"><strong>Run locally →</strong></a>
+  · <a href="https://github.com/GhaylStack/ghayl-assets/releases/download/source-2026.12/ghayl-assets-2026.12-source.zip.sha256">SHA-256</a>
 </p>
 
 <p align="center">
   <a href="https://ghaylstack.github.io/ghayl-assets/index.en.html#modules">Features</a> ·
-  <a href="https://ghaylstack.github.io/ghayl-assets/index.en.html#case">Decision exercise</a> ·
+  <a href="https://ghaylstack.github.io/ghayl-assets/index.en.html#records">Sample records</a> ·
   <a href="https://ghaylstack.github.io/ghayl-assets/index.en.html#architecture">Architecture</a> ·
   <a href="https://ghaylstack.github.io/ghayl-assets/docs/en/">Developer handbook</a> ·
   <a href="START-HERE.md">Offline setup</a>
@@ -39,7 +40,9 @@ Use **Admin** for tenant settings and **Dashboard** for daily work. Open `/asset
 
 ### Try it in your browser
 
-[Open the example](https://ghaylstack.github.io/ghayl-assets/index.en.html). Scan A-03 at its assigned site. Compare the remaining stocktake exceptions before and after the scan. Reset to start again. The sample uses fictional data and needs no account.
+**[Branch stocktake](https://ghaylstack.github.io/ghayl-assets/index.en.html#case)** · A laptop moved from Al Khuwair to Seeb. Inspect the handover, choose a scan location and compare it with the custody record before making a transfer.
+
+[Additional exercise](https://ghaylstack.github.io/ghayl-assets/index.en.html#example). Scan A-03 at its assigned site. Compare the remaining stocktake exceptions before and after the scan. Reset to start again. The sample uses fictional data and needs no account.
 
 ### First task after local setup
 
@@ -75,9 +78,11 @@ Both web applications use an ASP.NET Core 11 API with tenant isolation and permi
 
 ### 1. Prepare your workspace
 
-Extract the [source ZIP](https://github.com/GhaylStack/ghayl-assets/archive/refs/heads/preview.zip) into a short path. Open `site/index.en.html` for the offline demo. To start the full application, use an isolated development environment. Install .NET SDK 11.0.101, Node.js 26.14.0 and Docker with Linux containers.
+Download the [2026.12 source](https://github.com/GhaylStack/ghayl-assets/releases/download/source-2026.12/ghayl-assets-2026.12-source.zip) and its [checksum](https://github.com/GhaylStack/ghayl-assets/releases/download/source-2026.12/ghayl-assets-2026.12-source.zip.sha256). [Verify the ZIP](START-HERE.md) before extraction.
 
-Start Docker first. Back up persistent data and keys before upgrading.
+Extract the ZIP into a short path. Open `site/index.en.html` for the offline demo. To start the full application, use an isolated development environment. Install .NET SDK 11.0.101, Node.js 26.14.0 and Docker with Linux containers. The bundled guide reflects the release. The [newer scenario](https://ghaylstack.github.io/ghayl-assets/index.en.html#case) is available online.
+
+Start Docker first. Before upgrading, back up persistent data and keys and review the [database ownership instructions](deploy/docker/README.md).
 
 ### 2. Check and run the source checkout
 
@@ -101,7 +106,11 @@ Choose an active organization unit in a non-root tenant. Grant View and Manage a
 
 ## Release quality
 
-[GitHub Actions](https://github.com/GhaylStack/ghayl-assets/actions) · [Acceptance criteria](docs/ACCEPTANCE.md) · [Test evidence](docs/TEST-EVIDENCE.md) · [Release checklist](RELEASE-CHECKLIST.md)
+The [2026.12 source release](https://github.com/GhaylStack/ghayl-assets/releases/tag/source-2026.12) passed seven isolated checks, including database permissions and a write after restore. Site integrations, physical devices and live infrastructure were outside their scope.
+
+[Application tests](https://github.com/GhaylStack/ghayl-assets/actions/runs/49370320134) · [Deployment and recovery](https://github.com/GhaylStack/ghayl-assets/actions/runs/49370320220)
+
+[GitHub Actions](https://github.com/GhaylStack/ghayl-assets/actions) · [Acceptance criteria](docs/ACCEPTANCE.md) · [Historical test notes](docs/TEST-EVIDENCE.md) · [Release checklist](RELEASE-CHECKLIST.md)
 
 Before deployment, review the [known limitations](KNOWN-LIMITATIONS.md) and the [HTTPS deployment guide](docs/DEPLOY-HTTPS.md). Validate secrets, backups and recovery on the target system.
 
@@ -117,7 +126,7 @@ Before deployment, review the [known limitations](KNOWN-LIMITATIONS.md) and the 
 
 Build the local handbook with `npm ci --ignore-scripts` then `npm run docs:build`. Open `site/index.en.html`.
 
-[Competitor research](docs/research/competitors.md) · [Verification status](docs/TEST-EVIDENCE.md) · [GhaylStack 1.1.0](https://github.com/GhaylStack/ghaylstack/tree/8de49efb83121816f5842628946ce6a6096fc94b)
+[Competitor research](docs/research/competitors.md) · [Historical test notes](docs/TEST-EVIDENCE.md) · [GhaylStack 1.1.0](https://github.com/GhaylStack/ghaylstack/tree/8de49efb83121816f5842628946ce6a6096fc94b)
 
 [MIT license](LICENSE) · [NOTICE](NOTICE) · [Third-party notices](THIRD-PARTY-NOTICES.md)
 
