@@ -44,13 +44,17 @@ internal static class Records
     internal static async Task<IResult> ListAsync(AssetsDbContext db, ICurrentUser user,
         IMultiTenantContextAccessor<AppTenantInfo> accessor, IOrganizationParticipants organizations,
         CancellationToken ct, Guid unitId = default, int page = 1, string? filter = null, string? search = null,
-        string? location = null, string? category = null, Guid? historyId = null, Guid? round = null, Guid? reportId = null)
+        string? location = null, string? category = null, Guid? historyId = null, Guid? round = null, Guid? reportId = null,
+        string? stocktake = null)
     {
         var tenant = accessor.MultiTenantContext.TenantInfo?.Id;
         if (!Allowed(tenant, user.GetTenant(), user.GetUserId())) return Results.Forbid();
         if (!await organizations.HasScopeAsync(user.GetUserId(), unitId, AssetsPermissions.View, ct).ConfigureAwait(false) ||
             !await organizations.IsActiveUnitAsync(unitId, ct).ConfigureAwait(false)) return Results.Forbid();
         if (page is < 1 or > 100000 || search?.Length > 64 || filter is not (null or "due" or "missing"))
+            return Results.BadRequest();
+        if (stocktake is not null && (stocktake is not ("unscanned" or "mismatch" or "matched") ||
+            !round.HasValue || round == Guid.Empty || reportId.HasValue || historyId.HasValue))
             return Results.BadRequest();
         if (reportId is Guid target)
         {
@@ -104,16 +108,27 @@ internal static class Records
             var id = Guid.TryParse(search, out var label) ? label : Guid.Empty;
             query = query.Where(x => x.Id == id || x.Code == code);
         }
-        var rows = await query.OrderBy(x => x.Code).Skip((page - 1) * 20).Take(21).ToListAsync(ct).ConfigureAwait(false);
-        var ids = rows.Select(x => x.Id).ToArray();
-        var observations = await db.Set<Observation>().AsNoTracking()
-            .Where(x => x.TenantId == tenant && x.UnitId == unitId && x.RoundId == round && ids.Contains(x.AssetId))
-            .ToDictionaryAsync(x => x.AssetId, x => x.Location, ct).ConfigureAwait(false);
+        // The unique round/asset index keeps this left join one-to-one. Select and
+        // display the observation from the same statement, including during scans.
+        var observations = db.Set<Observation>().AsNoTracking()
+            .Where(x => x.TenantId == tenant && x.UnitId == unitId && x.RoundId == round);
+        var register = from asset in query
+                       join scan in observations on asset.Id equals scan.AssetId into scans
+                       from scan in scans.DefaultIfEmpty()
+                       select new { Asset = asset, Observed = (string?)scan.Location };
+        register = stocktake switch
+        {
+            "unscanned" => register.Where(x => x.Observed == null),
+            "mismatch" => register.Where(x => x.Observed != null && x.Observed != x.Asset.Location),
+            "matched" => register.Where(x => x.Observed == x.Asset.Location),
+            _ => register
+        };
+        var rows = await register.OrderBy(x => x.Asset.Code).Skip((page - 1) * 20).Take(21).ToListAsync(ct).ConfigureAwait(false);
         return Results.Ok(new
         {
             more = rows.Count > 20,
             today,
-            items = rows.Take(20).Select(x => new { x.Id, x.Code, x.Version, observed = observations.GetValueOrDefault(x.Id), data = Read(x) }).ToArray()
+            items = rows.Take(20).Select(x => new { x.Asset.Id, x.Asset.Code, x.Asset.Version, x.Observed, data = Read(x.Asset) }).ToArray()
         });
     }
 

@@ -203,7 +203,24 @@ public sealed class ProductBoundaryTests(GhaylWebApplicationFactory factory)
         scanned.StatusCode.ShouldBe(HttpStatusCode.OK);
         using var twice = await first.PostAsJsonAsync(ownRoute + "&round=" + round, scan);
         twice.StatusCode.ShouldBe(HttpStatusCode.Conflict);
-        (await first.GetStringAsync(ownRoute + "&round=" + round)).ShouldContain("Other");
+        var scoped = ownRoute + "&round=" + round;
+        (await first.GetStringAsync(scoped + "&stocktake=mismatch")).ShouldContain("Other");
+        (await first.GetStringAsync(scoped + "&stocktake=unscanned")).ShouldNotContain("Repaired");
+        (await first.GetStringAsync(scoped + "&stocktake=matched")).ShouldNotContain("Repaired");
+        (await first.GetStringAsync(scoped + "&stocktake=mismatch&location=Other")).ShouldNotContain("Repaired");
+        (await first.GetStringAsync(sibling + "&round=" + round + "&stocktake=mismatch")).ShouldNotContain("Other");
+        using var forbiddenRound = await second.GetAsync(scoped + "&stocktake=mismatch");
+        forbiddenRound.StatusCode.ShouldBe(HttpStatusCode.Forbidden);
+        using var invalidRound = await first.GetAsync(ownRoute + "&stocktake=matched");
+        invalidRound.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+        using var invalidMode = await first.GetAsync(scoped + "&stocktake=unknown");
+        invalidMode.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+        var nextRound = ownRoute + "&round=" + Guid.NewGuid();
+        (await first.GetStringAsync(nextRound + "&stocktake=unscanned")).ShouldContain("Repaired");
+        using var matched = await first.PostAsJsonAsync(nextRound, scan with { location = "Workshop" });
+        matched.EnsureSuccessStatusCode();
+        (await first.GetStringAsync(nextRound + "&stocktake=matched")).ShouldContain("Repaired");
+        (await first.GetStringAsync(nextRound + "&stocktake=mismatch")).ShouldNotContain("Repaired");
         (await first.GetStringAsync(ownRoute + "&search=" + id)).ShouldContain("Repaired");
         (await first.GetStringAsync(sibling + "&search=" + id)).ShouldNotContain("Repaired");
     }

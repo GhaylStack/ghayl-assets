@@ -40,3 +40,7 @@ The due list uses entered dates. Predictive maintenance requires validated failu
 ## Execution review · 2026-12-13
 
 Rechecked the three linked first-party sources directly. Snipe-IT checkout establishes possession, which led to a single holder and versioned transfer. ERPNext separates maintenance from repair and records task periodicity and assignees. Assets schedules the next preventive date from completion and preserves a corrective job already in progress. Odoo 19 limits recurrence to preventive requests. The scanner follows that rule and checks the planner's active scope before creating an occurrence. No vendor code or data was imported. See the coordinator's [scope review](https://github.com/GhaylStack/ghayl-assets/pull/1) and the [verification log](../TEST-EVIDENCE.md).
+
+## Workflow review · 2026-12-14
+
+[Snipe-IT inventory basics](https://snipe-it.readme.io/docs/overview) documents successive tag scans in bulk audits. The follow-up problem for Assets is finding exceptions after scanning. Separate round results distinguish a missing scan from a location mismatch and from a declared loss. Verify with two units, two rounds and one moved asset. This is a documentation review only. No competitor code or assets were used.

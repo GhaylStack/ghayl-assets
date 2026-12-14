@@ -253,5 +253,8 @@
   "product.incomplete": "The journal has a gap or invalid timestamps. Totals are unavailable.",
   "product.ongoing": "In progress",
   "product.moreIntervals": "Latest 100 intervals shown. Totals include the full history.",
-  "product.sourceFormat": "Use letters A–Z, digits, hyphens or underscores."
+  "product.sourceFormat": "Use letters A–Z, digits, hyphens or underscores.",
+  "product.stocktake": "Stocktake result",
+  "product.stocktakeHint": "Compare scans with the current registered location. An unscanned asset may still be present.",
+  "product.activeRound": "Active round"
 }

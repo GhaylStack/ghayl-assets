@@ -82,6 +82,27 @@ for (const ar of [true, false]) {
       await expect(observed).toHaveCount(0);
     }
     expect([...observations]).toEqual([["QR-0", "Store"], ["QR-1", "Workshop"]]);
+    const result = page.getByLabel(ar ? "نتيجة الجرد" : "Stocktake result");
+    const next = () => page.waitForRequest(req => req.url().includes("/assets/records?"));
+    await lookup.fill("");
+    const cleared = next();
+    await lookup.press("Enter");
+    await cleared;
+    for (const mode of ["unscanned", "mismatch", "matched"]) {
+      const request = next();
+      await result.selectOption(mode);
+      const query = new URL((await request).url()).searchParams;
+      expect(query.get("stocktake")).toBe(mode);
+      expect(query.get("round")).toBe(round);
+      expect(query.get("page")).toBe("1");
+      expect(query.has("search")).toBe(false);
+    }
+    const changed = next();
+    await page.getByRole("button", { name: ar ? "بدء جرد جديد" : "New stocktake", exact: true }).click();
+    const params = new URL((await changed).url()).searchParams;
+    expect(params.get("round")).not.toBe(round);
+    expect(params.has("stocktake")).toBe(false);
+    await expect(result).toHaveValue("");
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   });
 }

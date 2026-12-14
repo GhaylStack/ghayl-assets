@@ -59,7 +59,10 @@ function Register() {
       code: code ?? String(fields.code), version, action,
     }, { onSuccess: () => {
       form.reset();
-      if (action === "scan") lookup.current?.select();
+      if (action === "scan") {
+        if (search.stocktake === "unscanned") setPage(1);
+        lookup.current?.select();
+      }
     } });
   }
 
@@ -102,7 +105,11 @@ function Register() {
           </select>
         </label>
         <form key={unitId} className="grid min-w-0 gap-3 sm:col-span-2 sm:grid-cols-2 lg:grid-cols-3" onSubmit={e => {
-          e.preventDefault(); setPage(1); setSearch(Object.fromEntries(Array.from(new FormData(e.currentTarget), ([k,v]) => [k, String(v).trim()])));
+          e.preventDefault();
+          const next = Object.fromEntries(Array.from(new FormData(e.currentTarget), ([k,v]) => [k, String(v).trim()]));
+          if (next.round && next.round === search.round) next.stocktake = search.stocktake ?? "";
+          setPage(1);
+          setSearch(next);
         }}>
           <label className="min-w-0">{t("product.search")}<Input ref={lookup} dir="ltr" name="search" maxLength={64} /></label>
           <label>{t("product.category")}<Input name="category" dir="auto" maxLength={160} /></label>
@@ -116,6 +123,21 @@ function Register() {
           }}>{t("product.start")}</Button>
           <Button className="bg-[var(--brand-800)]" type="submit">{t("product.find")}</Button></div>
         </form>
+        {search.round && <div className="grid min-w-0 gap-2 border-t pt-3 sm:col-span-2 sm:grid-cols-2">
+          <label className="min-w-0">{t("product.stocktake")}
+            <select className="block w-full rounded-md border bg-[var(--color-card)] p-2"
+              aria-describedby="stocktake-note" disabled={busy} value={search.stocktake ?? ""}
+              onChange={event => { setPage(1); setSearch({ ...search, stocktake: event.target.value }); }}>
+              <option value="">{t("product.all")}</option>
+              <option value="unscanned">{t("product.absent")}</option>
+              <option value="mismatch">{t("product.wrong")}</option>
+              <option value="matched">{t("product.match")}</option>
+            </select>
+          </label>
+          <p className={subtle + " wrap-anywhere"} id="stocktake-note">
+            {t("product.activeRound")} <bdi dir="ltr">{search.round}</bdi><br />{t("product.stocktakeHint")}
+          </p>
+        </div>}
       </div>}
       {unitId && !units.error && <>
       {canEdit && !list.isError && <form key={unitId} className={panel} onSubmit={e => submit(e, "register")}>

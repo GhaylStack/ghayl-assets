@@ -56,3 +56,11 @@ Totals use the full journal. The report shows up to 100 recent intervals and sep
 ## Mean corrective repair duration
 
 Open the service report of an asset you may view. Cost details require management access. Mean hours run from corrective repair intake to completion across the service history. Preventive work and open repairs are excluded. Missing valid pairs or inconsistent history leave the metric unavailable. An unavailable duration does not mean zero hours.
+
+## Reconcile a stocktake across pages
+
+1. Select the unit and start **New stocktake**, or enter the existing round UUID and choose **Find**. Check the active round ID before scanning. Clear the search field after scanning an individual tag and choose **Find** again.
+2. Under **Stocktake result**, choose **Not scanned** to plan a second pass. A scan at the wrong site removes the asset from that list. Switch to **Wrong location** to compare the observation with the current registered location. **Location confirmed** shows exact matches. An unscanned record alone is insufficient grounds to mark an asset missing.
+3. Set the main filter to **All records** and clear category and location to review the entire active unit. The location field filters the registered location. Changing rounds resets the stocktake filter. Moving an asset later may change its result because the comparison uses the current register.
+
+For the same view, send `GET /api/v1/assets/records?unitId=<unit>&round=<uuid>&stocktake=mismatch`. Values are `unscanned`, `mismatch` and `matched`. Omit `stocktake` for all results. The server applies the filter before paging and requires a nonzero round UUID. A mistyped but valid new UUID shows all active assets as unscanned. Verify the ID against the original round.
