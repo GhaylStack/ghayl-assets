@@ -1,6 +1,6 @@
 # Ghayl Assets · غيل للأصول
 
-[جرّب في المتصفّح](https://ghaylstack.github.io/ghayl-assets/#tour) · [Try in browser](https://ghaylstack.github.io/ghayl-assets/index.en.html#tour) · [المصدر · Source ZIP](https://github.com/GhaylStack/ghayl-assets/archive/refs/heads/codex/ghayl-experience.zip)
+[جرّب في المتصفّح](https://ghaylstack.github.io/ghayl-assets/#tour) · [Try in browser](https://ghaylstack.github.io/ghayl-assets/index.en.html#tour) · [المصدر · Source ZIP](https://github.com/GhaylStack/ghayl-assets/archive/refs/heads/preview.zip)
 
 ## العربية
 
