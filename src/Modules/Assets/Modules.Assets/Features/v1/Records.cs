@@ -2,6 +2,8 @@ using GhaylAssets.Modules.Identity.Contracts.Services;
 using GhaylAssets.Modules.Organizations.Contracts;
 using GhaylAssets.Modules.Assets.Contracts.Authorization;
 using System.Text.Json;
+using System.Security.Cryptography;
+using System.Text;
 using Finbuckle.MultiTenant.Abstractions;
 using GhaylAssets.Framework.Core.Context;
 using GhaylAssets.Framework.Shared.Constants;
@@ -42,7 +44,7 @@ internal static class Records
     internal static async Task<IResult> ListAsync(AssetsDbContext db, ICurrentUser user,
         IMultiTenantContextAccessor<AppTenantInfo> accessor, IOrganizationParticipants organizations,
         CancellationToken ct, Guid unitId = default, int page = 1, string? filter = null, string? search = null,
-        string? location = null, string? category = null, Guid? historyId = null, Guid? round = null)
+        string? location = null, string? category = null, Guid? historyId = null, Guid? round = null, Guid? reportId = null)
     {
         var tenant = accessor.MultiTenantContext.TenantInfo?.Id;
         if (!Allowed(tenant, user.GetTenant(), user.GetUserId())) return Results.Forbid();
@@ -50,14 +52,42 @@ internal static class Records
             !await organizations.IsActiveUnitAsync(unitId, ct).ConfigureAwait(false)) return Results.Forbid();
         if (page is < 1 or > 100000 || search?.Length > 64 || filter is not (null or "due" or "missing"))
             return Results.BadRequest();
+        if (reportId is Guid target)
+        {
+            if (historyId.HasValue) return Results.BadRequest();
+            var showCosts = await organizations.HasScopeAsync(user.GetUserId(), unitId, AssetsPermissions.Manage, ct).ConfigureAwait(false);
+            var version = await db.Entries.AsNoTracking()
+                .Where(x => x.TenantId == tenant && x.UnitId == unitId && x.Id == target)
+                .Select(x => (int?)x.Version).SingleOrDefaultAsync(ct).ConfigureAwait(false);
+            if (version is not int last) return Results.NotFound();
+            var snapshot = TimeProvider.System.GetUtcNow();
+            var report = new ServiceReport();
+            var stream = db.Set<Journal>().AsNoTracking().Where(x => x.TenantId == tenant &&
+                x.UnitId == unitId && x.AssetId == target && x.Sequence <= last)
+                .OrderBy(x => x.Sequence).Select(x => new { x.Sequence, x.Payload }).AsAsyncEnumerable();
+            await foreach (var item in stream.WithCancellation(ct).ConfigureAwait(false))
+            {
+                try
+                {
+                    if (!report.TryAppend(item.Sequence, JsonSerializer.Deserialize<Movement>(item.Payload, JsonSerializerOptions.Web)))
+                        return Results.Ok(new { complete = false });
+                }
+                catch (JsonException)
+                {
+                    return Results.Ok(new { complete = false });
+                }
+            }
+            return Results.Ok(report.Snapshot(last, snapshot, showCosts));
+        }
         if (historyId is Guid assetId)
         {
+            var showCosts = await organizations.HasScopeAsync(user.GetUserId(), unitId, AssetsPermissions.Manage, ct).ConfigureAwait(false);
             var events = await db.Set<Journal>().AsNoTracking()
                 .Where(x => x.TenantId == tenant && x.UnitId == unitId && x.AssetId == assetId)
                 .OrderByDescending(x => x.Sequence).Skip((page - 1) * 20).Take(21).ToListAsync(ct).ConfigureAwait(false);
             return Results.Ok(new { more = events.Count > 20, items = events.Take(20).Select(x => new
             {
-                x.Sequence, x.OperationId, movement = JsonSerializer.Deserialize<Movement>(x.Payload, JsonSerializerOptions.Web)
+                x.Sequence, x.OperationId, movement = VisibleMovement(x.Payload, showCosts)
             }) });
         }
         if (InvalidFilter(location) || InvalidFilter(category)) return Results.BadRequest();
@@ -85,6 +115,12 @@ internal static class Records
             today,
             items = rows.Take(20).Select(x => new { x.Id, x.Code, x.Version, observed = observations.GetValueOrDefault(x.Id), data = Read(x) }).ToArray()
         });
+    }
+
+    private static Movement VisibleMovement(string payload, bool showCosts)
+    {
+        var movement = JsonSerializer.Deserialize<Movement>(payload, JsonSerializerOptions.Web) ?? throw new InvalidDataException();
+        return showCosts ? movement : movement with { Charge = null };
     }
 
     internal static async Task<IResult> SaveAsync(Change request, AssetsDbContext db, ICurrentUser user,
@@ -115,6 +151,7 @@ internal static class Records
         var row = await (request.Action == "scan" ? locked.AsNoTracking() : locked)
             .SingleOrDefaultAsync(ct).ConfigureAwait(false);
         if ((row?.Version ?? 0) != request.Version) return Results.Conflict();
+        if (request.Charge is not null && request.Action != "charge") return Results.UnprocessableEntity();
         if (request.Action == "scan")
         {
             if (row is null || row.Retired) return Results.UnprocessableEntity();
@@ -150,7 +187,11 @@ internal static class Records
             db.Entries.Add(row);
         }
         if (request.Action == "plan") row.Planner = actor;
-        var operationId = request.OperationId ?? Guid.NewGuid();
+        // The journal's tenant/unit operation index also deduplicates normalized source lines
+        // across different assets and concurrent bookings, including retries at a fresh version.
+        var operationId = next.History[^1].Charge is { } charge
+            ? new Guid(SHA256.HashData(Encoding.UTF8.GetBytes($"asset-charge/{tenant}/{unitId:D}/{charge.SourceLine}")).AsSpan(0, 16))
+            : request.OperationId ?? Guid.NewGuid();
         Append(db, row, next, operationId);
 
         try
@@ -173,7 +214,7 @@ internal static class Records
     {
         var movement = next.History[^1];
         row.Version++;
-        row.Payload = JsonSerializer.Serialize(next with { History = [movement] }, JsonSerializerOptions.Web);
+        row.Payload = JsonSerializer.Serialize(next with { History = [movement with { Charge = null }] }, JsonSerializerOptions.Web);
         row.Reminder = Reminder(next);
         row.HasException = next.Exception is not null;
         row.Location = next.Location;

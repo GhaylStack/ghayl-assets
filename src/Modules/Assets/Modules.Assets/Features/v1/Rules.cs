@@ -19,9 +19,38 @@ internal static class Rules
     private static bool Valid(string? text) =>
         !string.IsNullOrWhiteSpace(text) && text.Length <= 160 && !text.Any(char.IsControl);
 
+    internal static bool ValidCharge(ServiceCharge line)
+    {
+        if (Normalize(line.ItemCode) is null || Normalize(line.SourceLine) is null ||
+            line.Quantity is <= 0 or > 100000 || line.UnitPrice is <= 0 or > 1000000 ||
+            line.Currency is not ("OMR" or "USD" or "EUR")) return false;
+        var digits = line.Currency == "OMR" ? 3 : 2;
+        return line.Unit switch
+        {
+            "piece" => decimal.Truncate(line.Quantity) == line.Quantity,
+            "hour" => decimal.Round(line.Quantity, 2) == line.Quantity,
+            _ => false
+        } && decimal.Round(line.UnitPrice, digits) == line.UnitPrice;
+    }
+
+    internal static decimal LineTotal(ServiceCharge line) =>
+        decimal.Round(line.Quantity * line.UnitPrice, line.Currency == "OMR" ? 3 : 2, MidpointRounding.AwayFromZero);
+
     internal static Document? Apply(Document? current, Change change, Guid actor, DateTimeOffset now)
     {
         var note = change.Text?.Trim() ?? string.Empty;
+        if ((change.Action == "charge") != (change.Charge is not null)) return null;
+        if (change.Charge is { } line)
+        {
+            if (current?.Status != "workshop" || current.Exception is not null ||
+                !ValidCharge(line) || LineTotal(line) <= 0 || change.OperationId is not null ||
+                change.Text is not null || change.Location is not null || change.Category is not null ||
+                change.Due is not null || change.IntervalDays is not null) return null;
+            change = change with { Charge = line with
+            {
+                ItemCode = Normalize(line.ItemCode)!, SourceLine = Normalize(line.SourceLine)!
+            } };
+        }
         if (change.Category is not null && !Valid(change.Category)) return null;
         if (current is null)
         {
@@ -35,6 +64,7 @@ internal static class Rules
         if (current.Exception is not null && change.Action is "issue" or "transfer" or "intake" or "finish") return null;
         Document? next = change.Action switch
         {
+            "charge" => current,
             "transfer" when current.Holder is not null && current.Status == "ready" && Valid(note) &&
                 !string.Equals(current.Holder, note, StringComparison.OrdinalIgnoreCase) => current with { Holder = note },
             "move" when current.Status != "workshop" && Valid(change.Location) && change.Location!.Trim() != current.Location =>
@@ -73,7 +103,7 @@ internal static class Rules
         var service = change.Action == "finish" ? current : next;
         var movement = new Movement(change.Action, detail, change.Action == "plan" ? next.NextService : service.Due,
             actor, now, next.Location, next.Category, next.IntervalDays, current.Holder, next.Holder,
-            service.ServiceType, service.Technician);
+            service.ServiceType, service.Technician, change.Charge);
         return next with { History = [.. current.History, movement] };
     }
 }

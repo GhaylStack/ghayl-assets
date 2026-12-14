@@ -105,4 +105,76 @@ public sealed class RulesTests
         Assert.Null(returned.Holder);
         Assert.Equal("Staff", returned.History[^1].PreviousHolder);
     }
+
+    [Fact]
+    public void WorkshopLinesValidateSourcePrecisionAndBookingState()
+    {
+        var line = new ServiceCharge(" bat-09 ", " inv-9-1 ", "piece", 2, 12.345m, "OMR");
+        var charge = new Change("LT", 3, "charge", Charge: line);
+        var start = Rules.Apply(null, new("LT", 0, "register", "Laptop", "Office"), Actor, Now)!;
+        Assert.Null(Rules.Apply(start, charge, Actor, Now));
+        var service = Rules.Apply(start, new("LT", 1, "corrective", "Battery", Due: Today), Actor, Now)!;
+        var shop = Rules.Apply(service, new("LT", 2, "intake"), Actor, Now)!;
+        var booked = Rules.Apply(shop, charge, Actor, Now)!;
+        Assert.Equal("INV-9-1", booked.History[^1].Charge!.SourceLine);
+        Assert.Equal("BAT-09", booked.History[^1].Charge!.ItemCode);
+        Assert.Equal(24.690m, Rules.LineTotal(line));
+        Assert.Null(Rules.Apply(shop, charge with { Action = "finish", Text = "Done" }, Actor, Now));
+        Assert.Null(Rules.Apply(shop, charge with { OperationId = Guid.NewGuid() }, Actor, Now));
+        foreach (var invalid in new[] { line with { ItemCode = "/" }, line with { SourceLine = " " },
+            line with { Quantity = 1.1m }, line with { Unit = "bag" }, line with { Currency = "GBP" },
+            line with { UnitPrice = 0 }, line with { UnitPrice = 1.2345m }, line with { Currency = "USD" },
+            line with { Unit = "hour", Quantity = 0.001m }, line with { Quantity = -1 } })
+            Assert.Null(Rules.Apply(shop, charge with { Charge = invalid }, Actor, Now));
+    }
+
+    [Fact]
+    public void ServiceReportUsesServerIntervalsAndSeparatesCurrencyTotals()
+    {
+        var report = new ServiceReport();
+        var index = 0;
+        void Add(string action, int hour, ServiceCharge? line = null) =>
+            Assert.True(report.TryAppend(++index, new Movement(action, "", null, Actor, Now.AddHours(hour), Charge: line)));
+        Add("register", 0);
+        Add("issue", 1);
+        Add("transfer", 2);
+        Add("corrective", 3);
+        Add("checkin", 5);
+        Add("intake", 6);
+        Add("charge", 6, new("BAT", "INV-1", "piece", 2, 12.345m, "OMR"));
+        Add("charge", 6, new("WORK", "INV-2", "hour", 1.5m, 8.01m, "USD"));
+        var open = report.Snapshot(index, Now.AddHours(7), false);
+        Assert.Equal(1m, open.WorkshopHours);
+        Assert.Null(open.Intervals![0].End);
+        Assert.Null(open.Totals);
+        Assert.Null(open.ChargeCount);
+        Add("finish", 8);
+        Add("retire", 10);
+        var final = report.Snapshot(index, Now.AddHours(30), true);
+        Assert.True(final.Complete);
+        Assert.Equal(4m, final.CustodyHours);
+        Assert.Equal(2m, final.WorkshopHours);
+        Assert.Equal(40m, final.Utilization);
+        Assert.Equal(24.690m, final.Totals!["OMR"]);
+        Assert.Equal(12.02m, final.Totals["USD"]);
+        Assert.Equal(2, final.ChargeCount);
+        Assert.Equal(Now.AddHours(10), final.End);
+        Assert.Equal(Now.AddHours(6), final.Intervals![0].Start);
+        Assert.Equal(Now.AddHours(8), final.Intervals[0].End);
+    }
+
+    [Fact]
+    public void MissingOrInvalidTimelineDoesNotInventUtilization()
+    {
+        var report = new ServiceReport();
+        var start = new Movement("register", "", null, Actor, Now);
+        Assert.False(report.TryAppend(2, start));
+        Assert.True(report.TryAppend(1, start));
+        Assert.Null(report.Snapshot(1, Now, true).Utilization);
+        Assert.False(report.TryAppend(2, start with { Action = "finish" }));
+        Assert.False(report.TryAppend(3, start with { Action = "issue" }));
+        Assert.False(report.TryAppend(2, start with { Action = "issue", At = Now.AddMinutes(-1) }));
+        Assert.False(report.Snapshot(2, Now, true).Complete);
+        Assert.Null(report.Snapshot(2, Now, true).Totals);
+    }
 }

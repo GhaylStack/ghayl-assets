@@ -28,6 +28,56 @@ public sealed class ProductBoundaryTests(GhaylWebApplicationFactory factory)
     private readonly AuthHelper _auth = new(factory);
 
     [Fact]
+    public async Task MaintenanceLinesAreUnitScopedDeduplicatedAndRedactedForViewers()
+    {
+        using var root = await _auth.CreateRootAdminClientAsync();
+        var tenant = $"cost-{Guid.NewGuid():N}"[..13];
+        using var admin = await ProvisionAsync(root, tenant);
+        var type = await TypeAsync(admin);
+        var unit = await UnitAsync(admin, type);
+        var sibling = await UnitAsync(admin, type);
+        var route = $"{Route}?unitId={unit}";
+        var (userId, client) = await MemberAsync(admin, tenant, unit, operatorRole: true);
+        using var viewer = client;
+        await PostIdAsync(admin, $"units/{unit}/grants", new { id = unit, userId, permission = AssetsPermissions.View,
+            includeDescendants = false, validFromUtc = DateTimeOffset.UtcNow.AddDays(-1) });
+        using var created = await admin.PostAsJsonAsync(route, NewRecord("Device"));
+        created.EnsureSuccessStatusCode();
+        using var scheduled = await admin.PostAsJsonAsync(route,
+            new { code = "P1", version = 1, action = "corrective", due = "2026-06-09", text = "Battery" });
+        scheduled.EnsureSuccessStatusCode();
+        using var intake = await admin.PostAsJsonAsync(route, new { code = "P1", version = 2, action = "intake" });
+        intake.EnsureSuccessStatusCode();
+        var line = new ServiceCharge("BAT-1", "INV-42-1", "piece", 2, 1.125m, "OMR");
+        var cmd = new Change("P1", 3, "charge", Charge: line);
+        using var forbidden = await viewer.PostAsJsonAsync(route, cmd);
+        forbidden.StatusCode.ShouldBe(HttpStatusCode.Forbidden);
+        using var posted = await admin.PostAsJsonAsync(route, cmd);
+        posted.EnsureSuccessStatusCode();
+        using var duplicate = await admin.PostAsJsonAsync(route,
+            cmd with { Version = 4, Charge = line with { SourceLine = " inv-42-1 " } });
+        duplicate.StatusCode.ShouldBe(HttpStatusCode.Conflict);
+        var records = await viewer.GetStringAsync(route);
+        records.ShouldNotContain("INV-42-1");
+        using var response = JsonDocument.Parse(records);
+        var id = response.RootElement.GetProperty("items")[0].GetProperty("id").GetGuid();
+        var history = route + "&historyId=" + id;
+        (await admin.GetStringAsync(history)).ShouldContain("INV-42-1");
+        (await viewer.GetStringAsync(history)).ShouldNotContain("INV-42-1");
+        var report = route + "&reportId=" + id;
+        (await viewer.GetStringAsync(report)).ShouldNotContain("OMR");
+        using var wrongUnit = await admin.GetAsync($"{Route}?unitId={sibling}&reportId={id}");
+        wrongUnit.StatusCode.ShouldBe(HttpStatusCode.NotFound);
+        using var finished = await admin.PostAsJsonAsync(route, new { code = "P1", version = 4, action = "finish", text = "Replaced" });
+        finished.EnsureSuccessStatusCode();
+        using var result = JsonDocument.Parse(await admin.GetStringAsync(report));
+        result.RootElement.GetProperty("complete").GetBoolean().ShouldBeTrue();
+        result.RootElement.GetProperty("chargeCount").GetInt32().ShouldBe(1);
+        result.RootElement.GetProperty("totals").GetProperty("OMR").GetDecimal().ShouldBe(2.25m);
+        result.RootElement.GetProperty("intervals")[0].GetProperty("kind").GetString().ShouldBe("workshop");
+    }
+
+    [Fact]
     public async Task AnonymousCannotReadOrWrite()
     {
         using var client = factory.CreateClient();

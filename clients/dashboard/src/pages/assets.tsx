@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { ApiRequestError } from "@/lib/api-client";
 import QRCode from "qrcode";
-import { getHistory, getUnits, getRecords, saveRecord, type Change } from "@/api/assets";
+import { getReport, getHistory, getUnits, getRecords, saveRecord, type Change } from "@/api/assets";
 
 const panel = "grid min-w-0 gap-3 rounded-xl border border-[var(--color-border)] bg-[var(--color-card)] p-4";
 const subtle = "text-sm text-[var(--color-muted-foreground)]";
@@ -52,7 +52,11 @@ function Register() {
     const form = event.currentTarget;
     const fields = Object.fromEntries(Array.from(new FormData(form), ([key, value]) => [key, String(value)] as const));
     mutation.mutate({
-      ...fields, intervalDays: fields.intervalDays ? Number(fields.intervalDays) : undefined, code: code ?? String(fields.code), version, action,
+      ...(action === "charge" ? {
+        charge: { itemCode: fields.itemCode, sourceLine: fields.sourceLine, quantity: Number(fields.quantity),
+          unit: fields.unit as "hour" | "piece", currency: fields.currency, unitPrice: Number(fields.unitPrice) },
+      } : { ...fields, intervalDays: fields.intervalDays ? Number(fields.intervalDays) : undefined }),
+      code: code ?? String(fields.code), version, action,
     }, { onSuccess: () => {
       form.reset();
       if (action === "scan") lookup.current?.select();
@@ -144,6 +148,7 @@ function Register() {
           </p>}
           {data.serviceType && <p>{t(`product.${data.serviceType}` as const)}</p>}
           {data.technician && <p>{t("product.technician")} · <bdi>{data.technician}</bdi></p>}
+          <ServiceReport id={id} unitId={unitId} version={version} />
           <History id={id} unitId={unitId} version={version} />
           {search.round && <div className={panel}>
             <strong role="status">{t(!observed ? "product.absent" : observed === data.location ? "product.match" : "product.wrong")}</strong>
@@ -156,6 +161,26 @@ function Register() {
           {canEdit && data.status !== "retired" && <details>
             <summary className="cursor-pointer font-semibold">{t("product.actions")}</summary>
             <p className={subtle}>{t("product.catalog")} {t("product.planHint")}</p>
+            {!data.exception && data.status === "workshop" &&
+              <form className={panel + " mt-3 sm:grid-cols-2"} onSubmit={e => submit(e, "charge", code, version)}>
+                <p className={subtle + " sm:col-span-2"}>{t("product.chargeHint")} {t("product.sourceFormat")}</p>
+                <label>{t("product.itemCode")}<Input name="itemCode" dir="ltr" pattern="[A-Za-z0-9_\-]+" maxLength={64} required /></label>
+                <label>{t("product.sourceLine")}<Input name="sourceLine" dir="ltr" pattern="[A-Za-z0-9_\-]+" maxLength={64} required /></label>
+                <label>{t("product.costUnit")}
+                  <select name="unit" className="block w-full rounded-md border bg-[var(--color-card)] p-2">
+                    <option value="piece">{t("product.piece")}</option>
+                    <option value="hour">{t("product.hour")}</option>
+                  </select>
+                </label>
+                <label>{t("product.quantity")}<Input name="quantity" type="number" dir="ltr" min="0.01" max="100000" step="0.01" required /></label>
+                <label>{t("product.currency")}
+                  <select name="currency" className="block w-full rounded-md border bg-[var(--color-card)] p-2">
+                    {["OMR", "USD", "EUR"].map(c => <option key={c} value={c}>{c}</option>)}
+                  </select>
+                </label>
+                <label>{t("product.unitPrice")}<Input name="unitPrice" type="number" dir="ltr" min="0.001" max="1000000" step="0.001" required /></label>
+                <Button disabled={busy} type="submit">{t("product.charge")}</Button>
+              </form>}
             <div className="grid gap-4 pt-3 sm:grid-cols-2">
             {([
             "classify", "plan", data.exception ? "found" : "missing",
@@ -216,6 +241,10 @@ function History({ id, unitId, version }: { id: string; unitId: string; version:
         <li key={sequence} className={subtle}>
           <strong>{sequence} · {t(`product.${item.action}` as const)}</strong>
           <p>{item.note && item.action !== "transfer" && <><bdi>{item.note}</bdi> · </>}<bdi>{item.location}</bdi>{item.category && <> · <bdi>{item.category}</bdi></>}</p>
+          {item.charge && <p>
+            <bdi>{item.charge.itemCode}</bdi> · <bdi>{item.charge.sourceLine}</bdi> · {t(item.charge.unit === "piece" ? "product.piece" : "product.hour")} ·{" "}
+            <bdi dir="ltr">{item.charge.quantity} × {item.charge.unitPrice} {item.charge.currency}</bdi>
+          </p>}
           {item.previousHolder && <p>{t("product.holder")} · <bdi>{item.previousHolder}</bdi></p>}
           {item.action === "transfer" && <p>{t("product.newHolder")} · <bdi>{item.holder ?? item.note}</bdi></p>}
           {item.serviceType && <p>{t(`product.${item.serviceType}` as const)}</p>}
@@ -229,4 +258,46 @@ function History({ id, unitId, version }: { id: string; unitId: string; version:
     {page > 1 && <Button variant="outline" onClick={() => setPage(page - 1)}>{t("product.previous")}</Button>}
     {history.data?.more && <Button variant="outline" onClick={() => setPage(page + 1)}>{t("product.next")}</Button>}
   </details>;
+}
+
+function ServiceReport({ id, unitId, version }: { id: string; unitId: string; version: number }) {
+  const { user, impersonation } = useAuth();
+  const { t, i18n } = useTranslation("common");
+  const [open, setOpen] = useState(false);
+  const report = useQuery({
+    queryKey: ["assets", user?.tenant, user?.id, unitId, "report", id, version, impersonation?.actorUserId],
+    queryFn: () => getReport(unitId, id), enabled: open, gcTime: 0, retry: false,
+  });
+  const data = report.data;
+  const date = new Intl.DateTimeFormat(i18n.language, { dateStyle: "medium", timeStyle: "medium", timeZone: "Asia/Muscat" });
+  const number = new Intl.NumberFormat(i18n.language, { maximumFractionDigits: 4 });
+  return <div className="grid min-w-0 gap-2">
+    <Button className="justify-self-start" variant="outline" aria-expanded={open}
+      onClick={() => setOpen(!open)}>{t("product.metrics")}</Button>
+    {open && (report.isError ? <p role="alert">{t("product.failure")}</p> :
+      !data ? <p role="status">{t("product.loading")}</p> :
+      !data.complete ? <p role="alert">{t("product.incomplete")}</p> :
+      <div className={panel}>
+        <p className={subtle}>{t("product.metricsBasis")}</p>
+        <p>{date.format(new Date(data.start))} – {date.format(new Date(data.end))}</p>
+        <dl className="grid gap-2 sm:grid-cols-3">
+          <div><dt>{t("product.custodyHours")}</dt><dd>{number.format(data.custodyHours)}</dd></div>
+          <div><dt>{t("product.workshopHours")}</dt><dd>{number.format(data.workshopHours)}</dd></div>
+          <div><dt>{t("product.utilization")}</dt><dd>{data.utilization == null ? "—" : number.format(data.utilization)}</dd></div>
+        </dl>
+        {data.totals && <div>
+          <strong>{t("product.serviceCosts")}</strong>
+          {data.chargeCount === 0 && <p>{t("product.noCosts")}</p>}
+          {Object.entries(data.totals).map(([currency, total]) =>
+            <p key={currency}><bdi>{new Intl.NumberFormat(i18n.language, { style: "currency", currency, currencyDisplay: "code" }).format(total)}</bdi></p>)}
+        </div>}
+        {data.moreIntervals && <p>{t("product.moreIntervals")}</p>}
+        <ol className="grid max-h-64 gap-2 overflow-auto">
+          {data.intervals.map((interval, index) => <li key={index}>
+            <strong>{t(interval.kind === "workshop" ? "product.workshop" : "product.custody")}</strong>{" "}
+            {date.format(new Date(interval.start))} – {interval.end ? date.format(new Date(interval.end)) : t("product.ongoing")}
+          </li>)}
+        </ol>
+      </div>)}
+  </div>;
 }
