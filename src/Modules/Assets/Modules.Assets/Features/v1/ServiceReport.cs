@@ -6,7 +6,8 @@ internal sealed record ServiceInterval(string Kind, DateTimeOffset Start, DateTi
 internal sealed record ServiceSummary(bool Complete, DateTimeOffset? Start = null, DateTimeOffset? End = null,
     decimal? CustodyHours = null, decimal? WorkshopHours = null, decimal? Utilization = null,
     IReadOnlyDictionary<string, decimal>? Totals = null, IReadOnlyList<ServiceInterval>? Intervals = null,
-    bool MoreIntervals = false, int? ChargeCount = null);
+    bool MoreIntervals = false, int? ChargeCount = null,
+    int? CompletedCorrectiveRepairs = null, decimal? MeanCorrectiveRepairHours = null);
 
 // Consume an ordered journal prefix, keeping only the last 100 intervals in memory.
 // A holder is a custody proxy, not a measurement of actual equipment operation.
@@ -24,6 +25,10 @@ internal sealed class ServiceReport
     private bool _more;
     private long _custody;
     private long _workshop;
+    private string? _intakeType;
+    private long _correctiveTicks;
+    private int _completedCorrective;
+    private bool _typesComplete = true;
 
     internal bool TryAppend(int sequence, Movement? item)
     {
@@ -47,6 +52,7 @@ internal sealed class ServiceReport
                 break;
             case "intake" when _issued is null && _intake is null:
                 _intake = item.At;
+                _intakeType = item.ServiceType;
                 break;
             case "charge" when _intake is not null && item.Charge is { } line && Rules.ValidCharge(line):
                 var value = Rules.LineTotal(line);
@@ -55,7 +61,17 @@ internal sealed class ServiceReport
                 _chargeCount++;
                 break;
             case "finish" when _intake is { } intake:
-                _workshop += Close("workshop", intake, item.At);
+                var ticks = Close("workshop", intake, item.At);
+                _workshop += ticks;
+                // A legacy or conflicting pair makes the denominator unknown.
+                if (_intakeType != item.ServiceType || _intakeType is not ("corrective" or "preventive"))
+                    _typesComplete = false;
+                else if (_intakeType == "corrective")
+                {
+                    _correctiveTicks += ticks;
+                    _completedCorrective++;
+                }
+                _intakeType = null;
                 _intake = null;
                 break;
             case "retire" when _issued is null && _intake is null:
@@ -98,6 +114,10 @@ internal sealed class ServiceReport
             decimal.Round((decimal)workshop / TimeSpan.TicksPerHour, 4),
             elapsed == 0 ? null : decimal.Round(100m * custody / elapsed, 2),
             showCosts ? new Dictionary<string, decimal>(_totals, StringComparer.Ordinal) : null,
-            periods.Take(100).ToArray(), _more || periods.Count > 100, showCosts ? _chargeCount : null);
+            periods.Take(100).ToArray(), _more || periods.Count > 100, showCosts ? _chargeCount : null,
+            _typesComplete ? _completedCorrective : null,
+            _typesComplete && _completedCorrective > 0
+                ? decimal.Round((decimal)_correctiveTicks / TimeSpan.TicksPerHour / _completedCorrective, 4)
+                : null);
     }
 }

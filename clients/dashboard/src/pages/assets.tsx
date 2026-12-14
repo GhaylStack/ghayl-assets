@@ -284,6 +284,10 @@ function ServiceReport({ id, unitId, version }: { id: string; unitId: string; ve
           <div><dt>{t("product.custodyHours")}</dt><dd>{number.format(data.custodyHours)}</dd></div>
           <div><dt>{t("product.workshopHours")}</dt><dd>{number.format(data.workshopHours)}</dd></div>
           <div><dt>{t("product.utilization")}</dt><dd>{data.utilization == null ? "—" : number.format(data.utilization)}</dd></div>
+          <div><dt>{t("product.completedCorrectiveRepairs")}</dt>
+            <dd>{data.completedCorrectiveRepairs == null ? "—" : number.format(data.completedCorrectiveRepairs)}</dd></div>
+          <div className="sm:col-span-2"><dt>{t("product.meanCorrectiveRepairHours")}</dt>
+            <dd>{data.meanCorrectiveRepairHours == null ? "—" : number.format(data.meanCorrectiveRepairHours)}</dd></div>
         </dl>
         {data.totals && <div>
           <strong>{t("product.serviceCosts")}</strong>

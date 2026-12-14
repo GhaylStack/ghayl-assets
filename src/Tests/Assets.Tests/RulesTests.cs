@@ -154,6 +154,8 @@ public sealed class RulesTests
         Assert.True(final.Complete);
         Assert.Equal(4m, final.CustodyHours);
         Assert.Equal(2m, final.WorkshopHours);
+        Assert.Null(final.CompletedCorrectiveRepairs);
+        Assert.Null(final.MeanCorrectiveRepairHours);
         Assert.Equal(40m, final.Utilization);
         Assert.Equal(24.690m, final.Totals!["OMR"]);
         Assert.Equal(12.02m, final.Totals["USD"]);
@@ -161,6 +163,45 @@ public sealed class RulesTests
         Assert.Equal(Now.AddHours(10), final.End);
         Assert.Equal(Now.AddHours(6), final.Intervals![0].Start);
         Assert.Equal(Now.AddHours(8), final.Intervals[0].End);
+    }
+
+    [Fact]
+    public void CorrectiveMeanUsesClosedPairsAcrossTheEntireJournal()
+    {
+        var report = new ServiceReport();
+        var index = 0;
+        void Add(string action, int hour, string? type = null) =>
+            Assert.True(report.TryAppend(++index, new Movement(action, "", null, Actor, Now.AddHours(hour), ServiceType: type)));
+        Add("register", 0);
+        Add("intake", 1, "corrective");
+        var open = report.Snapshot(index, Now.AddHours(2), false);
+        Assert.Equal(0, open.CompletedCorrectiveRepairs);
+        Assert.Null(open.MeanCorrectiveRepairHours);
+        Add("finish", 3, "corrective");
+        for (var i = 3; i < 103; i++)
+        {
+            Add("intake", i, "preventive");
+            Add("finish", i + 1, "preventive");
+        }
+        Add("intake", 103, "corrective");
+        Add("finish", 107, "corrective");
+        Add("intake", 108, "corrective");
+        foreach (var costs in new[] { false, true })
+        {
+            var result = report.Snapshot(index, Now.AddHours(120), costs);
+            Assert.True(result.MoreIntervals);
+            Assert.Equal(118m, result.WorkshopHours);
+            Assert.Equal(2, result.CompletedCorrectiveRepairs);
+            Assert.Equal(3m, result.MeanCorrectiveRepairHours);
+        }
+        Assert.Null(report.Snapshot(index + 1, Now.AddHours(120), true).MeanCorrectiveRepairHours);
+        Add("finish", 108, "corrective");
+        Assert.Equal(2m, report.Snapshot(index, Now.AddHours(120), false).MeanCorrectiveRepairHours);
+        Add("intake", 109, "preventive");
+        Add("finish", 110, "corrective");
+        var conflict = report.Snapshot(index, Now.AddHours(120), true);
+        Assert.Null(conflict.CompletedCorrectiveRepairs);
+        Assert.Null(conflict.MeanCorrectiveRepairHours);
     }
 
     [Fact]

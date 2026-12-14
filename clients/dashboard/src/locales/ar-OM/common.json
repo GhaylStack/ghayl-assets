@@ -297,6 +297,8 @@
   "product.custody": "العهدة",
   "product.custodyHours": "ساعات العهدة",
   "product.workshopHours": "ساعات التوقف في الورشة",
+  "product.completedCorrectiveRepairs": "الإصلاحات التصحيحية المكتملة",
+  "product.meanCorrectiveRepairHours": "متوسط زمن الإصلاحات التصحيحية المكتملة من الاستلام إلى الإتمام (بالساعات)",
   "product.utilization": "نسبة الوقت في العهدة (%)",
   "product.serviceCosts": "التكاليف المسجلة حسب العملة",
   "product.noCosts": "لم تُسجّل تكاليف",

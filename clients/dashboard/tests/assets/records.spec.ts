@@ -97,7 +97,8 @@ for (const ar of [false, true]) {
         expect(params.get("reportId")).toBe(id);
         return route.fulfill({ json: { complete: true, start: "2026-06-05T10:00:00Z", end: "2026-06-09T10:00:00Z",
           intervals: [{ kind: "workshop", start: "2026-06-09T08:00:00Z", end: null }], chargeCount: 1,
-          custodyHours: 48, workshopHours: 2, utilization: 50, totals: { OMR: 2.25 } } });
+          custodyHours: 48, workshopHours: 8.5, utilization: 50, totals: { OMR: 2.25 },
+          moreIntervals: true, completedCorrectiveRepairs: 2, meanCorrectiveRepairHours: 3.25 } });
       }
       if (params.has("historyId")) {
         return route.fulfill({ json: { items: [{ sequence: 4, movement: { action: "charge", actor: "Workshop",
@@ -120,6 +121,11 @@ for (const ar of [false, true]) {
     await article.getByRole("button", { name: ar ? "تقرير العهدة والصيانة" : "Custody and service report" }).click();
     await expect(article).toContainText("OMR");
     await expect(article).toContainText(ar ? "مستمر" : "In progress");
+    const format = new Intl.NumberFormat(ar ? "ar-OM" : "en-US");
+    await expect(article.locator("dl div").filter({ hasText: ar ? "من الاستلام إلى الإتمام" : "from intake to completion" })
+      .locator("dd")).toHaveText(format.format(3.25));
+    await expect(article.locator("dl div").filter({ has: page.getByText(ar ? "الإصلاحات التصحيحية المكتملة" :
+      "Completed corrective repairs", { exact: true }) }).locator("dd")).toHaveText(format.format(2));
     await article.locator("summary").first().press("Enter");
     await expect(article).toContainText("INV-42-1");
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);

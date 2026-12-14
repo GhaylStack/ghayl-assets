@@ -245,6 +245,8 @@
   "product.custody": "Custody",
   "product.custodyHours": "Hours in custody",
   "product.workshopHours": "Workshop downtime (hours)",
+  "product.completedCorrectiveRepairs": "Completed corrective repairs",
+  "product.meanCorrectiveRepairHours": "Mean time from intake to completion for completed corrective repairs (hours)",
   "product.utilization": "Time in custody (%)",
   "product.serviceCosts": "Recorded costs by currency",
   "product.noCosts": "No costs recorded",

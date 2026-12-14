@@ -10,6 +10,7 @@ type Charge = {
 
 type Report = { complete: false } | {
   complete: true; start: string; end: string; custodyHours: number; workshopHours: number; utilization: number | null;
+  completedCorrectiveRepairs?: number | null; meanCorrectiveRepairHours?: number | null;
   totals?: Record<string, number> | null; chargeCount?: number; moreIntervals: boolean;
   intervals: { kind: "custody" | "workshop"; start: string; end?: string }[];
 };
