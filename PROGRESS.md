@@ -63,3 +63,7 @@ Rebuilt both clients after the contrast correction. The focused 40-state Chromiu
 ## Service accounting extension · 4fc87fb
 
 Read [charge and telemetry evidence](docs/TEST-EVIDENCE.md#maintenance-charges-and-time-reporting--2026-12-14) and [operator guidance](docs/en/product.md). The feature adds an immutable charge movement and a streamed report without a database migration. Eight initial unit and ten mocked browser cases passed. Confirm final host builds and the new MaintenanceLinesAreUnitScopedDeduplicatedAndRedactedForViewers HTTP case before operational use. External supplier reconciliation and real runtime instrumentation are separate.
+
+### Local extension verification · 2026-12-14
+
+Source [4fc87fb294](https://github.com/GhaylStack/ghayl-assets/commit/4fc87fb2941d462934f25eff50ba96b4a0860b41). Architecture.Tests 64/64, Assets.Tests 8/8, Integration.Tests 8/8. Windows Release, isolated PostgreSQL and RustFS, no skipped cases. [Case names, finish times and SHA-256 of the local TRX logs](docs/extension-tests.json). Local evidence does not certify CI, an off-host recovery or a clean machine.

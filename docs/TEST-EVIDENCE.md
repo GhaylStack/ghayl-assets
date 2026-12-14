@@ -215,3 +215,7 @@ The test fixture treats INV-1 as two OMR 12.345 parts and INV-2 as 1.50 labor ho
 On Windows with two .NET processors the focused unit suite initially passed 8/8. The final source also handles malformed JSON when reconstructing intervals. Dashboard TypeScript and Vite production build passed. Targeted ESLint passed for the API client and page. A fresh production preview on port 19360 ran Playwright Chromium with one worker. The combined [records](../clients/dashboard/tests/assets/records.spec.ts) and [keyboard stocktake](../clients/dashboard/tests/assets/labels.spec.ts) suites passed 10/10 with mocked responses, including the exact charge body, report rendering, journal reference and document width at Arabic dark 360 px and English light 1280 px. The optional optical decoder was disabled for this run.
 
 تستخدم التقارير سجل الحركات الفعلي. جمع الاختبار مبالغ الريال والدولار كلًا على حدة واحتسب نسبة الحيازة حتى التقاعد. بيانات الفواتير في الاختبار اصطناعية. يلزم مطابقة الفواتير الحقيقية مع الجهة الموردة للبيانات قبل الاستخدام التشغيلي.
+
+### Local extension verification · 2026-12-14
+
+Source [4fc87fb294](https://github.com/GhaylStack/ghayl-assets/commit/4fc87fb2941d462934f25eff50ba96b4a0860b41). Architecture.Tests 64/64, Assets.Tests 8/8, Integration.Tests 8/8. Windows Release, isolated PostgreSQL and RustFS, no skipped cases. [Case names, finish times and SHA-256 of the local TRX logs](extension-tests.json). Local evidence does not certify CI, an off-host recovery or a clean machine.
