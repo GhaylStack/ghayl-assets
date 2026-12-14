@@ -52,3 +52,7 @@ Use hour for labor and piece for parts. The sample line adds OMR 2.250 to record
 Open the report on the asset card or GET the records endpoint with unitId and reportId set to the unit and asset UUIDs. Registered lifetime ends at retirement or the server snapshot. Custody runs from issue to return, including transfers. Utilization divides time held by total registered lifetime, including workshop time in the denominator. It measures custody, not machine operation. Downtime covers intake through completion only. Open intervals count through the snapshot. Dates display in Muscat time.
 
 Totals use the full journal. The report shows up to 100 recent intervals and separate totals by currency for managers. No recorded costs does not establish that maintenance was free. A missing sequence, invalid event order or missing timestamp yields complete=false and no totals. Reconcile journal gaps from the original records before reporting.
+
+## Mean corrective repair duration
+
+Open the service report of an asset you may view. Cost details require management access. Mean hours run from corrective repair intake to completion across the service history. Preventive work and open repairs are excluded. Missing valid pairs or inconsistent history leave the metric unavailable. An unavailable duration does not mean zero hours.
