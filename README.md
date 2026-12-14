@@ -6,7 +6,7 @@
 A custodian can check who holds a device, arrange service and see when it returns to circulation.</p>
 
 <p align="center">
-  <a href="https://ghaylstack.github.io/ghayl-assets/index.en.html#tour"><strong>Try the interactive demo →</strong></a> ·
+  <a href="https://ghaylstack.github.io/ghayl-assets/index.en.html#example"><strong>Try the interactive demo →</strong></a> ·
   <a href="https://github.com/GhaylStack/ghayl-assets/archive/refs/heads/preview.zip"><strong>Download source ZIP</strong></a> ·
   <a href="https://ghaylstack.github.io/ghayl-assets/docs/en/quickstart/"><strong>Run locally →</strong></a>
 </p>

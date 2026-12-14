@@ -6,7 +6,7 @@
 يستطيع أمين العهدة معرفة من تسلّم الجهاز وجدولة صيانته ومعرفة متى يتاح مجددًا.</p>
 
 <p align="center" dir="rtl">
-  <a href="https://ghaylstack.github.io/ghayl-assets/#tour"><strong>جرّب غيل للأصول الآن ←</strong></a> ·
+  <a href="https://ghaylstack.github.io/ghayl-assets/#example"><strong>جرّب غيل للأصول الآن ←</strong></a> ·
   <a href="https://github.com/GhaylStack/ghayl-assets/archive/refs/heads/preview.zip"><strong>نزّل المصدر ZIP</strong></a> ·
   <a href="https://ghaylstack.github.io/ghayl-assets/docs/ar/quickstart/"><strong>شغّل التطبيق محليًا ←</strong></a>
 </p>
