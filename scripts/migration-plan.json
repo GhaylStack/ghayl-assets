@@ -1,0 +1,7 @@
+{
+  "module": "Assets",
+  "context": "AssetsDbContext",
+  "host": "src/Host/GhaylAssets.Api",
+  "project": "src/Host/GhaylAssets.Migrations.PostgreSQL",
+  "output": "Assets"
+}
