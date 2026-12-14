@@ -71,3 +71,57 @@ for (const culture of ["ar-OM", "en-US"]) {
     });
   }
 }
+
+for (const ar of [false, true]) {
+  test(`workshop charges and journal metrics · ${ar ? "ar" : "en"}`, async ({ page }) => {
+    await page.setViewportSize({ width: ar ? 360 : 1280, height: 900 });
+    await seedAuthedSession(page, TEST_USER);
+    await page.addInitScript(theme => localStorage.setItem("GhaylAssets.theme", theme), ar ? "dark" : "light");
+    await installShellMocks(page);
+    await mockJsonResponse(page, "**/api/v1/identity/permissions**",
+      ["Permissions.Assets.Records.View", "Permissions.Assets.Records.Manage"]);
+    await mockJsonResponse(page, "**/api/v1/assets/units", [{ id: "one", name: "Muscat" }]);
+    const id = "b1a28fcc-0179-4c38-bf41-85879aabeffd";
+    const charge = { itemCode: "BAT-1", sourceLine: "INV-42-1", unit: "piece", currency: "OMR", quantity: 2, unitPrice: 1.125 };
+    let version = 3;
+    await page.route("**/api/v1/assets/records**", async route => {
+      const request = route.request();
+      const params = new URL(request.url()).searchParams;
+      expect(params.get("unitId")).toBe("one");
+      if (request.method() === "POST") {
+        expect(request.postDataJSON()).toEqual({ action: "charge", code: "LT-007", version: 3, charge });
+        version++;
+        return route.fulfill({ json: { code: "LT-007", version } });
+      }
+      if (params.has("reportId")) {
+        expect(params.get("reportId")).toBe(id);
+        return route.fulfill({ json: { complete: true, start: "2026-06-05T10:00:00Z", end: "2026-06-09T10:00:00Z",
+          intervals: [{ kind: "workshop", start: "2026-06-09T08:00:00Z", end: null }], chargeCount: 1,
+          custodyHours: 48, workshopHours: 2, utilization: 50, totals: { OMR: 2.25 } } });
+      }
+      if (params.has("historyId")) {
+        return route.fulfill({ json: { items: [{ sequence: 4, movement: { action: "charge", actor: "Workshop",
+          charge, at: "2026-06-09T08:30:00Z" } }] } });
+      }
+      return route.fulfill({ json: { items: [{ id, code: "LT-007", version, data: { name: "Laptop", status: "workshop",
+        location: "Muscat", history: [] } }], today: "2026-06-09" } });
+    });
+    await page.goto("/assets?culture=" + (ar ? "ar-OM" : "en-US"));
+    const article = page.locator("article");
+    await article.locator("summary").last().press("Enter");
+    const form = article.locator("form").filter({ has: page.locator("input[name=sourceLine]") });
+    for (const [key, value] of Object.entries(charge)) {
+      const field = form.locator('[name="' + key + '"]');
+      if (key === "unit" || key === "currency") await field.selectOption(String(value));
+      else await field.fill(String(value));
+    }
+    await form.locator("button").press("Enter");
+    await expect(article.locator("summary").first()).toContainText("(4)");
+    await article.getByRole("button", { name: ar ? "تقرير العهدة والصيانة" : "Custody and service report" }).click();
+    await expect(article).toContainText("OMR");
+    await expect(article).toContainText(ar ? "مستمر" : "In progress");
+    await article.locator("summary").first().press("Enter");
+    await expect(article).toContainText("INV-42-1");
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  });
+}

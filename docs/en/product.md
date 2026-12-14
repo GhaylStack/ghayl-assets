@@ -20,3 +20,35 @@ Use the normal bearer session and tenant header. `GET /api/v1/assets/units` list
 POST a JSON object with `code`, `version`, `action` and the relevant fields. Start at version 0. Include an optional unique `operationId` UUID per mutation. Use `register` with text, location and category, `issue` or `transfer` with the member UUID in text, `checkin`, `move`, `classify`, `corrective`, `preventive`, `intake`, `finish`, `plan`, `cancelPlan`, `missing`, `found` or `retire`. Use ISO dates for due and a number for intervalDays. A `scan` uses the round query parameter and location. It locks the asset row, checks its latest version and retirement status, then inserts the observation in the same transaction without changing the asset version. A transfer or retirement that commits first makes an older scan stale.
 
 After 409 reload and review the latest history before deciding to resubmit. Check fields, active membership and allowed transitions on 422. For 403 verify tenant, active unit and grants. Deactivation hides the unit, so return outstanding assets first. See [deployment](deployment.md) and [testing](testing.md).
+
+## Record parts and labor
+
+While the asset is in the workshop, open Manage asset. Enter the part or labor code and a unique line reference from an approved invoice or work order. Use positive quantities up to 100,000. Parts are whole pieces. Labor uses hours with up to two decimal places. Enter a unit price above zero and at most 1,000,000. OMR accepts three decimals. USD and EUR accept two. Each line rounds once to the currency precision, with ties away from zero. A line cannot round to zero.
+
+Record each line separately. Activity preserves the actor, server time, technician, original service type, due date and submitted line. Only operators with View and Manage in this unit may post or read line details. Read-only users can see that a cost entry occurred. A source reference belongs to one line across the unit. Repeating it returns 409, even on another asset. Check history before retrying.
+
+For integration, POST to the same unit-scoped records endpoint with the asset’s current version. Omit operationId for charge entries. The server derives it from the unit and normalized source reference. The item and line identifiers follow the same character rules as asset codes. The operator or importing system supplies and reconciles the document. The application does not verify a supplier, post to a ledger, decrement a stock balance or perform currency conversion.
+
+~~~json
+{
+  "code": "LT-007",
+  "version": 3,
+  "action": "charge",
+  "charge": {
+    "itemCode": "BAT-1",
+    "sourceLine": "INV-42-1",
+    "unit": "piece",
+    "quantity": 2,
+    "unitPrice": 1.125,
+    "currency": "OMR"
+  }
+}
+~~~
+
+Use hour for labor and piece for parts. The sample line adds OMR 2.250 to recorded costs.
+
+## Read the custody and service report
+
+Open the report on the asset card or GET the records endpoint with unitId and reportId set to the unit and asset UUIDs. Registered lifetime ends at retirement or the server snapshot. Custody runs from issue to return, including transfers. Utilization divides time held by total registered lifetime, including workshop time in the denominator. It measures custody, not machine operation. Downtime covers intake through completion only. Open intervals count through the snapshot. Dates display in Muscat time.
+
+Totals use the full journal. The report shows up to 100 recent intervals and separate totals by currency for managers. No recorded costs does not establish that maintenance was free. A missing sequence, invalid event order or missing timestamp yields complete=false and no totals. Reconcile journal gaps from the original records before reporting.

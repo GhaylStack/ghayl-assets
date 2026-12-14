@@ -12,6 +12,6 @@ Test QR stocktakes against missing labels and duplicate scans.
 
 ## P2 · Further evaluation
 
-Add cost and downtime reporting after reconciling parts, units and timestamps.
+The [asset guide](product.md) covers posting sourced parts and labor and reading downtime and custody reports. Validate the import against your approved source documents before operational use. Supplier adapters and financial posting are outside this release.
 
 [Competitor evidence and rationale in English](../research/competitors.md) · [Known limitations](known-limitations.md)

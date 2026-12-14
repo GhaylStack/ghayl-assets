@@ -59,3 +59,7 @@ On ab67080, an independent ZXing-C++ 3.2.2 software decoder read 32 deterministi
 ## Primary button accessibility · 4561b10
 
 Rebuilt both clients after the contrast correction. The focused 40-state Chromium check passed. [Evidence](docs/TEST-EVIDENCE.md)
+
+## Service accounting extension · 4fc87fb
+
+Read [charge and telemetry evidence](docs/TEST-EVIDENCE.md#maintenance-charges-and-time-reporting--2026-12-14) and [operator guidance](docs/en/product.md). The feature adds an immutable charge movement and a streamed report without a database migration. Eight initial unit and ten mocked browser cases passed. Confirm final host builds and the new MaintenanceLinesAreUnitScopedDeduplicatedAndRedactedForViewers HTTP case before operational use. External supplier reconciliation and real runtime instrumentation are separate.
