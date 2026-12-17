@@ -7,9 +7,9 @@ Follow a tagged asset through handovers, location changes and service. Find the 
 
 <p align="center">
   <a href="https://ghaylstack.github.io/ghayl-assets/index.en.html#case"><strong>Try the scenario →</strong></a> ·
-  <a href="https://github.com/GhaylStack/ghayl-assets/releases/download/source-2026.12/ghayl-assets-2026.12-source.zip"><strong>Download source ZIP</strong></a> ·
+  <a href="https://github.com/GhaylStack/ghayl-assets/archive/refs/tags/v1.0.0.zip"><strong>Source ZIP · v1.0.0</strong></a> ·
   <a href="https://ghaylstack.github.io/ghayl-assets/index.en.html#start"><strong>Run locally →</strong></a>
-  · <a href="https://github.com/GhaylStack/ghayl-assets/releases/download/source-2026.12/ghayl-assets-2026.12-source.zip.sha256">SHA-256</a>
+  · <a href="CHANGELOG.md">Release history</a>
 </p>
 
 <p align="center">
@@ -23,7 +23,7 @@ Follow a tagged asset through handovers, location changes and service. Find the 
 <p align="center">
   <a href="https://github.com/GhaylStack/ghayl-assets/actions/workflows/ci.yml"><img alt="Product CI" src="https://github.com/GhaylStack/ghayl-assets/actions/workflows/ci.yml/badge.svg?branch=main"></a>
   <a href="https://github.com/GhaylStack/ghayl-assets/actions/workflows/compose-acceptance.yml"><img alt="Compose acceptance" src="https://github.com/GhaylStack/ghayl-assets/actions/workflows/compose-acceptance.yml/badge.svg?event=pull_request"></a>
-  <a href="https://github.com/GhaylStack/ghayl-assets/actions/workflows/pages/pages-build-deployment"><img alt="Pages deployment" src="https://github.com/GhaylStack/ghayl-assets/actions/workflows/pages/pages-build-deployment/badge.svg?branch=main"></a>
+  <a href="https://github.com/GhaylStack/ghayl-assets/actions/workflows/pages/pages-build-deployment"><img alt="Pages deployment" src="https://github.com/GhaylStack/ghayl-assets/actions/workflows/pages/pages-build-deployment/badge.svg"></a>
 </p>
 
 <p align="center"><strong>English</strong> · <a href="README.ar.md">العربية</a> · <a href="RELEASE-CHECKLIST.md">Release checklist</a></p>

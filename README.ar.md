@@ -7,9 +7,9 @@
 
 <p align="center" dir="rtl">
   <a href="https://ghaylstack.github.io/ghayl-assets/#case"><strong>جرّب المثال ←</strong></a> ·
-  <a href="https://github.com/GhaylStack/ghayl-assets/releases/download/source-2026.12/ghayl-assets-2026.12-source.zip"><strong>نزّل المصدر ZIP</strong></a> ·
+  <a href="https://github.com/GhaylStack/ghayl-assets/archive/refs/tags/v1.0.0.zip"><strong>شفرة ZIP · v1.0.0</strong></a> ·
   <a href="https://ghaylstack.github.io/ghayl-assets/#start"><strong>شغّل التطبيق محليًا ←</strong></a>
-  · <a href="https://github.com/GhaylStack/ghayl-assets/releases/download/source-2026.12/ghayl-assets-2026.12-source.zip.sha256">SHA-256</a>
+  · <a href="CHANGELOG.md">سجل الإصدارات</a>
 </p>
 
 <p align="center" dir="rtl">
@@ -23,7 +23,7 @@
 <p align="center">
   <a href="https://github.com/GhaylStack/ghayl-assets/actions/workflows/ci.yml"><img alt="اختبارات المنتج" src="https://github.com/GhaylStack/ghayl-assets/actions/workflows/ci.yml/badge.svg?branch=main"></a>
   <a href="https://github.com/GhaylStack/ghayl-assets/actions/workflows/compose-acceptance.yml"><img alt="قبول الحاويات" src="https://github.com/GhaylStack/ghayl-assets/actions/workflows/compose-acceptance.yml/badge.svg?event=pull_request"></a>
-  <a href="https://github.com/GhaylStack/ghayl-assets/actions/workflows/pages/pages-build-deployment"><img alt="نشر الصفحات" src="https://github.com/GhaylStack/ghayl-assets/actions/workflows/pages/pages-build-deployment/badge.svg?branch=main"></a>
+  <a href="https://github.com/GhaylStack/ghayl-assets/actions/workflows/pages/pages-build-deployment"><img alt="نشر الصفحات" src="https://github.com/GhaylStack/ghayl-assets/actions/workflows/pages/pages-build-deployment/badge.svg"></a>
 </p>
 
 <p align="center"><strong>العربية</strong> · <a href="README.md">English</a> · <a href="RELEASE-CHECKLIST.md">قائمة الإصدار</a></p>
